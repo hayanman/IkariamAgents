@@ -67,15 +67,34 @@ function etaAt(clock,eta) {
   return new Date(Date.parse(clock)+seconds*1000).toISOString().replace('.000Z','Z');
 }
 
-export function parseFleet(profile,{scope,report}) {
+// La lectura destinada al libro de salidas sigue exigiendo que todas las
+// misiones estén navegando. La inspección admite otras fases por separado.
+export function parseFleet(profile,frame) {
+  return readMissions(profile,frame,false);
+}
+
+export function inspectFleet(profile,frame) {
+  return readMissions(profile,frame,true);
+}
+
+function readMissions(profile,{scope,report},inspection) {
   check(isDeepStrictEqual(scope,profile.binding),'Cuenta incorrecta');
-  const at=clockUTC(report.clock), seen=new Set(), totals={};
+  const at=clockUTC(report.clock), seen=new Set(), totals={}, loadingTotals={};
   const vessels=/^(\d+) \((\d+)\)$/.exec(clean(report.ships));
-  check(vessels && Array.isArray(report.rows) && report.rows.length,'Flota no comprobada');
+  check(vessels && Array.isArray(report.rows),'Flota no comprobada');
   const free=natural(vessels[1]),total=natural(vessels[2]);
-  let assigned=0;
-  const movements=report.rows.map(r=>{
-    check(clean(r.mission)==='Transporte (en marcha)','Fase ajena al lector de salidas');
+  if(!report.rows.length)check(inspection && report.empty==='Sin transportes' && free===total,
+    'Flota vacía sin acreditar');
+  const movements=[],loading=[];
+  let assigned=0,loadingShips=0,otherPhases=0;
+  for(const r of report.rows) {
+    const mission=clean(r.mission);
+    const inPort=inspection && mission==='Transporte (En proceso de carga)';
+    if(mission!=='Transporte (en marcha)' && !inPort) {
+      check(inspection,'Fase ajena al lector de salidas');
+      otherPhases++;
+      continue;
+    }
     check(typeof r.rowKey==='string' && /^eta\d+$/.test(r.rowKey) && !seen.has(r.rowKey),
       'Fila de transporte ausente o repetida');
     seen.add(r.rowKey);
@@ -86,14 +105,25 @@ export function parseFleet(profile,{scope,report}) {
     const cap=/^(\d+)\/(\d+)$/.exec(r.capacity), ships=natural(r.ships);
     const units=Object.values(path.cargo).reduce((a,b)=>a+b,0);
     check(ships>0 && cap && units===natural(cap[1]) && units<=natural(cap[2]),'Capacidad incoherente');
-    for (const [k,v] of Object.entries(path.cargo)) totals[k]=natural((totals[k]??0)+v);
-    assigned+=ships;
-    // Referencia local del informe. Se requiere otra evidencia para enlazar
-    // una pantalla de un tipo distinto, aun cuando muestre números similares.
-    return {...path,movementId:'merchant:'+r.rowKey,ships,units,due:etaAt(at,r.eta)};
-  });
-  check(free+assigned<=total,'Hay más mercantes asignados que disponibles');
-  return {at,free,total,assigned,unclassified:total-free-assigned,totals,movements};
+    const sums=inPort?loadingTotals:totals;
+    for(const [k,v] of Object.entries(path.cargo)) sums[k]=natural((sums[k]??0)+v);
+    const entry={...path,movementId:'merchant:'+r.rowKey,ships,units};
+    if(inPort) {
+      // La cuenta atrás del muelle termina al zarpar. No da una hora de llegada.
+      const duration=/^(.+) \(En proceso de carga\)$/.exec(clean(r.eta));
+      check(duration,'Plazo de carga sin confirmar');
+      loading.push({...entry,loadingUntil:etaAt(at,duration[1])});
+      loadingShips+=ships;
+    } else {
+      movements.push({...entry,due:etaAt(at,r.eta)});
+      assigned+=ships;
+    }
+  }
+  check(free+assigned+loadingShips<=total,'Hay más mercantes asignados que disponibles');
+  const result={at,free,total,assigned,unclassified:total-free-assigned-loadingShips,totals,movements};
+  if(otherPhases)result.otherPhases=otherPhases;
+  if(loading.length)Object.assign(result,{loading,loadingShips,loadingTotals});
+  return result;
 }
 
 export function departureEvidence(fleet,recordedAt) {
@@ -107,7 +137,7 @@ export function departureEvidence(fleet,recordedAt) {
 // Una sola fila visible del Intendente en español. El llamante aporta la
 // referencia documental y la zona que corresponde a la fecha del aviso.
 export function arrivalRow(key,text,zone) {
-  const m=/(\d\d\.\d\d\.\d{4} \d\d:\d\d) Tu flota mercante de (.+?) ha llegado a (.+?) y ha traído los siguientes bienes: (.+)$/.exec(clean(text));
+  const m=/(\d\d\.\d\d\.\d{4} \d{1,2}:\d\d) Tu flota mercante de (.+?) ha llegado a (.+?) y ha traído los siguientes bienes: (.+)$/.exec(clean(text));
   check(m && (zone==='CET'||zone==='CEST'),'Aviso de llegada sin reconocer');
   const labels=m[4].split(/(?<=Madera|Vino|Mármol|Cristal|Azufre) +/);
   cargoOf(labels);

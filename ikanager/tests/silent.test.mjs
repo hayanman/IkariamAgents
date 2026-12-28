@@ -285,3 +285,81 @@ test('Una salida anterior sin saldo posterior impide atribuir una nueva interven
   assert.equal(r.brief.transportesNuevos,0);
   assert(r.issues.includes('uncovered_effect'));
 });
+
+function atPort(over={}) {
+  return {...trip,mission:'Transporte (En proceso de carga)',eta:'2m 15s (En proceso de carga)',...over};
+}
+
+test('El muelle reserva barcos y mercancía sin acreditar que hayan zarpado',()=>{
+  const i=active();
+  i.fleet.report.rows=[atPort()];
+  const r=run(i),f=r.refs.fleet;
+  assert.deepEqual([r.brief.enMarcha,r.brief.enCarga,r.brief.transportesNuevos],[0,1,0]);
+  assert.deepEqual([f.assigned,f.loadingShips,f.free,f.unclassified],[0,1,2,0]);
+  assert.deepEqual(f.loadingTotals,{wood:400});
+  assert.deepEqual(f.movements,[]);
+  assert.equal(f.loading[0].loadingUntil,utc('09:17:15'));
+  assert.equal(f.loading[0].due,undefined);
+  assert.equal(r.brief.autor,null);
+  assert(r.brief.revisarEnvios);
+  assert.deepEqual(r.issues,['loading_in_progress']);
+  assert.equal(later(active(),r.refs).trips[0].status,'seen_loading');
+});
+
+test('Mezclar fases exige que cuadren todos los barcos, identidades y mercancías',()=>{
+  const i=active(),wood=i.observed.samples[0].report,report=i.fleet.report;
+  report.ships='1 (3)';
+  report.rows.push(atPort({rowKey:'eta24'}));
+  wood.rows[0][1]='200';wood.transit='800';
+  const r=run(i);
+  assert.deepEqual([r.brief.enMarcha,r.brief.enCarga,r.brief.llegadas],[1,1,0]);
+  assert.equal(r.brief.transportesNuevos,0);
+  assert.deepEqual(r.issues,['loading_in_progress']);
+  wood.rows[0][1]='201';wood.transit='799';
+  assert(run(i).issues.includes('transit_mismatch'));
+  for(const change of [{rowKey:'eta12'},{ships:'2'},{capacity:'300/500'},
+                      {target:'Costa (Otro )'},{eta:'5m 10s'}]) {
+    report.rows[1]=atPort({rowKey:'eta24',...change});
+    assert.throws(()=>run(i));
+  }
+});
+
+test('Una llegada que coincide con una fila en carga conserva la duda',()=>{
+  const i=active();i.fleet.report.rows=[atPort()];i.advisor.rows=[arrival];
+  const r=run(i);
+  assert(r.issues.includes('overlapping_trip'));
+  assert.equal(r.brief.llegadas,1);
+  assert.equal(r.brief.transportesNuevos,0);
+});
+
+test('Medianoche conserva el día correcto y unifica dos formatos del mismo aviso',()=>{
+  const i=fixture();
+  const nearly='2025-01-03T22:59:00Z',when='2025-01-03T23:15:00Z';
+  for(const item of [i.advisor,i.buildings,i.census,i.fleet.report,...i.observed.samples.map(s=>s.report)])
+    item.clock='04.01.2025 0:13:00 CET';
+  i.advisor.rows=[arrival.replace('03.01.2025 10:12','04.01.2025 0:08'),
+    arrival.replace('03.01.2025 10:12','04.01.2025 00:08'),
+    'Producción Costa 04.01.2025 0:04 ¡Tu edificio Museo ha sido ampliado al nivel 3!',
+    'Mercancías Costa 04.01.2025 0:12 Tu ciudad ha recibido 100 por la bonificación diaría del nivel 3.'];
+  const r=detect(p,{...base,knownAt:nearly,ledger:{...ledger,knownAt:nearly},advisorSince:nearly},i,when);
+  assert.equal(r.at,'2025-01-03T23:13:00Z');
+  assert.equal(r.refs.advisor.events[0].minute,'2025-01-03T23:08:00Z');
+  assert.deepEqual(r.refs.advisor.events.map(e=>e.kind),['arrival','completed','daily_bonus']);
+  assert.deepEqual(r.issues,['duplicate_advisor_row']);
+  assert.equal(r.brief.llegadas,1);
+  assert.equal(r.brief.transportesNuevos,0);
+});
+
+test('Una taberna que pasa a cero se señala aunque tenga vino y sin inferir su causa',()=>{
+  const i=fixture();
+  const prior=openings.map(o=>o.cityId==='10' && o.resource==='wine'?{...o,consumption:60}:o);
+  const control=run({observed:i.observed},{openings:prior});
+  assert.equal(control.brief.tabernasEnCero,1);
+  assert(control.brief.siguiente.includes('citizens'));
+  assert(control.brief.siguiente.includes('material:wine'));
+  assert.equal(control.brief.autor,null);
+  assert.equal(control.brief.transportesNuevos,0);
+  assert.equal(run(i).brief.tabernasEnCero,undefined);
+  i.observed.samples.find(s=>s.report.label==='Vino').report.rows[0][3]='60/h';
+  assert.equal(run(i).brief.tabernasEnCero,undefined);
+});

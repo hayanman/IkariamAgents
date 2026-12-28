@@ -193,3 +193,10 @@ test('El control posterior exige saldo no agotado antes de suponer todas las ent
   assert.throws(()=>scoreDestination('13',{wine:{from:utc('09:00:00'),flow:-10,start:0,incoming:100}},
     [{cityId:'13',resource:'wine',at:utc('10:00:00'),units:90}]));
 });
+
+test('El lector de salidas rechaza una carga en puerto y entiende avisos con hora corta',()=>{
+  assert.throws(()=>read([{...row,mission:'Transporte (En proceso de carga)',eta:'1m 12s (En proceso de carga)'}]));
+  const short=text.replace('11:02','0:02');
+  assert.equal(arrivalRow('x',short,'CET').minuteUTC,'2025-01-02T23:02:00Z');
+  assert.throws(()=>arrivalRow('x',short.replace('0:02','0:60'),'CET'));
+});

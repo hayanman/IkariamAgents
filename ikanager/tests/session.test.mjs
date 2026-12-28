@@ -234,3 +234,29 @@ test('un catálogo que tarda en mostrar el ZIP o índice solo provoca relecturas
     assert.equal(delays,resume?1:2);
   }
 });
+
+test('tm declara una intervención sin atribuir envíos, ni siquiera al reintentar o restaurar',t=>{
+  const {init,boot,work,db,save}=fixture(t);init();boot('a');
+  const args=[manual,work('a'),'turno-prueba',notice];
+  const send=marker=>JSON.parse(execFileSync(process.execPath,[...args,marker],{encoding:'utf8'}));
+  assert.deepEqual(send(' tm '),{guardados:1,repetidos:0});
+  assert.deepEqual(send('TM'),{guardados:0,repetidos:1});
+  assert.notEqual(spawnSync(process.execPath,[...args,'tmb']).status,0);
+  assert.notEqual(spawnSync(process.execPath,args).status,0);
+  assert.equal(save('a').copia,2);
+  const c=boot('b');
+  assert.equal(c.vigentes,0);
+  assert(!c.revisarEnvios);
+  const l=openLedger(db('b'));
+  try {
+    const ev=l.shipments.evidence(account,'player','turno-prueba');
+    assert.equal(ev.activity,undefined);
+    // Aislar el efecto del aviso del plazo de caducidad de la copia de ejemplo.
+    const snapshot=l.empire.read({...profile,knownAt:ev.recordedAt,validFrom:start});
+    assert.equal(snapshot.counts.review,2);
+    const r=l.shipments.review(account,ev.recordedAt);
+    assert.deepEqual(r.sessions,[notice]);
+    assert.deepEqual([r.effects,r.movements,r.pendingSessions],[[],[],[]]);
+    assert.equal(l.shipments.review(account,start).sessions.length,0);
+  } finally {l.close();}
+});

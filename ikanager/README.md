@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.8** · [Prueba ciega y convención tm](docs/prueba-ciega.md) · [Avisos manuales](bin/manual.mjs) · [Fases de la flota](src/fleet.mjs)
+
+`tm` significa turno manual. En una prueba ciega, guardar el diagnóstico antes de registrar el aviso. La marca por sí sola no acredita un envío ni una obra.
+
 **H1.5.7** · [Detectar intervenciones sin aviso](docs/deteccion.md) · [Detector](src/silent.mjs) · [Persistencia de revisiones](src/watch-log.mjs) · [Analizar una captura](bin/watch.mjs) · [Pruebas](tests/silent.test.mjs)
 
 En cada sesión de lectura, comparar los informes renovados con la copia anterior antes de efectuar el cierre. La ausencia de aviso no confirma que la cuenta haya permanecido inactiva.

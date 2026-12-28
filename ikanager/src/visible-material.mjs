@@ -35,10 +35,10 @@ export function readVisibleMaterial(root = document) {
 
 // Hora de inspección. No acredita por sí sola el instante de los datos.
 export function clockUTC(clock) {
-  const match = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d:\d\d:\d\d) (CET|CEST)$/.exec(clock);
+  const match = /^(\d\d)\.(\d\d)\.(\d{4}) (\d{1,2}:\d\d:\d\d) (CET|CEST)$/.exec(clock);
   if (!match) throw new Error('Reloj desconocido');
   const [,day,month,year,hms,zone] = match;
-  const local = utc(year+'-'+month+'-'+day+'T'+hms+'Z');
+  const local = utc(year+'-'+month+'-'+day+'T'+hms.padStart(8,'0')+'Z');
   return new Date(Date.parse(local) - (zone === 'CET' ? 1 : 2)*3600000).toISOString().replace('.000Z','Z');
 }
 

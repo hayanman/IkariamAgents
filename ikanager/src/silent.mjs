@@ -5,7 +5,7 @@ import {utc} from './wine.mjs';
 import {resources} from './catalog.mjs';
 import {labels,amount} from './readings.mjs';
 import {clockUTC} from './visible-material.mjs';
-import {parseFleet,arrivalRow,cargoOf} from './fleet.mjs';
+import {inspectFleet,arrivalRow,cargoOf} from './fleet.mjs';
 import {observations,project,score} from './evaluation.mjs';
 
 const check=(condition,why)=>{if(!condition)throw Error(why);};
@@ -146,40 +146,22 @@ function economics(profile,base,samples) {
   return {all,series,changes,transit,flatWine:flat.length,common};
 }
 
-function fleetView(profile,frame) {
-  const r=frame.report;
-  check(Array.isArray(r.rows),'Flota sin tabla');
-  if(r.rows.length) {
-    // Los regresos y cargas sin confirmar no son una nueva salida. Cuando
-    // hay otras fases, conservar la incertidumbre aunque haya saldos frescos.
-    const active=r.rows.filter(v=>clean(v.mission)==='Transporte (en marcha)');
-    if(active.length===r.rows.length)return parseFleet(profile,frame);
-    const m=/^(\d+) \((\d+)\)$/.exec(clean(r.ships));
-    check(m && +m[1]<=+m[2] && Number.isSafeInteger(+m[2]),'Flota sin cabecera');
-    const partial=active.length?parseFleet(profile,{scope:frame.scope,report:{...r,rows:active}}):
-      {at:clockUTC(r.clock),total:+m[2],free:+m[1],unclassified:+m[2]-m[1],assigned:0,totals:{},movements:[]};
-    return {...partial,otherPhases:r.rows.length-active.length};
-  }
-  const m=/^(\d+) \((\d+)\)$/.exec(clean(r.ships));
-  check(r.empty==='Sin transportes' && m && m[1]===m[2] && Number.isSafeInteger(+m[1]),
-    'Flota vacía sin acreditar');
-  return {at:clockUTC(r.clock),total:+m[2],free:+m[1],unclassified:0,assigned:0,totals:{},movements:[]};
-}
-
+const visibleTrips=fleet=>fleet?[...fleet.movements,...(fleet.loading??[])]:[];
 const routeMatch=(a,b)=>a.originId===b.originId&&a.destinationId===b.destinationId&&same(a.cargo,b.cargo);
 function classifyTrips(fleet,eco,ledger,prior,issues) {
   if(!fleet) return [];
   if(fleet.unclassified||fleet.otherPhases) issues.add('unclassified_ships');
+  if(fleet.loading?.length)issues.add('loading_in_progress');
   for(const [r,n] of Object.entries(eco.transit))
-    if(n!==(fleet.totals[r]??0))issues.add('transit_mismatch');
-  const sums=new Map();
+    if(n!==(fleet.totals[r]??0)+(fleet.loadingTotals?.[r]??0))issues.add('transit_mismatch');
+  const sums=new Map(),previous=visibleTrips(prior.fleet);
   for(const m of fleet.movements) for(const [r,n] of Object.entries(m.cargo)) {
     const k=id(m.originId,r);
     sums.set(k,(sums.get(k)??0)+n);
   }
   return fleet.movements.map(m=>{
     const old=ledger.movements.find(v=>v.movementId===m.movementId);
-    const last=prior.fleet?.movements.find(v=>v.movementId===m.movementId);
+    const last=previous.find(v=>v.movementId===m.movementId);
     const linked=ledger.cases.some(c=>c.kind==='attempt' && c.routes.some(r=>routeMatch(r,m))
       && (c.status!=='linked'||c.movementId===m.movementId));
     const covered=Object.keys(m.cargo).map(r=>{
@@ -193,10 +175,11 @@ function classifyTrips(fleet,eco,ledger,prior,issues) {
     let status;
     if((old && (old.conflicts.length || old.receipt || !old.routes.some(r=>routeMatch(r,m)))) ||
        (last && !routeMatch(last,m))) status='conflict';
+    else if(!old && last?.loadingUntil) status='seen_loading';
     else if(old||last) status='known';
     else if(linked) status='possible_attempt';
     else if(ledger.movements.some(v=>!v.receipt && v.routes.some(r=>routeMatch(r,m))) ||
-      prior.fleet?.movements.some(v=>routeMatch(v,m))) status='ambiguous';
+      previous.some(v=>routeMatch(v,m))) status='ambiguous';
     else if(covered.every(c=>c.compatible) && !issues.size) status='outside_likely';
     else status='unattributed';
     return {...m,status,covered};
@@ -212,7 +195,7 @@ function completedBetween(events,eco,ledger,prior,issues) {
     .flatMap(r=>[id(a.originId,r),id(a.destinationId,r)]));
   for(const a of arrivals) {
     const known=a.candidates.length || ledger.cases.some(c=>c.routes.some(r=>routeMatch(r,a))) ||
-      prior.fleet?.movements.some(m=>routeMatch(m,a));
+      visibleTrips(prior.fleet).some(m=>routeMatch(m,a));
     if(known || issues.size)continue;
     const fit=(cityId,r,n)=>{
       const s=eco.series.find(v=>v.cityId===cityId && v.resource===r);
@@ -232,7 +215,8 @@ function advisorView(profile,frame,reference,ledger,issues) {
   let older=0;
   check(Array.isArray(frame.rows),'Faltan avisos');
   for(const line of frame.rows) {
-    const value=clean(line);
+    // La misma fila puede aparecer con «0:07» o «00:07». Unificar su huella.
+    const value=clean(line).replace(/(\d\d\.\d\d\.\d{4} )(\d):/,(_,day,hour)=>day+'0'+hour+':');
     const stamp=/(\d\d\.\d\d\.\d{4} \d\d:\d\d) /.exec(value);
     if(!stamp){issues.add('unknown_advisor_row');continue;}
     const minute=clockUTC(stamp[1]+':00 '+zone);
@@ -251,6 +235,9 @@ function advisorView(profile,frame,reference,ledger,issues) {
       const m=/^Producción (.+?) \d\d\.\d\d\.\d{4} \d\d:\d\d ¡Tu edificio (.+?) ha sido ampliado al nivel (\d+)!$/.exec(value);
       if(!m){issues.add('unknown_advisor_row');continue;}
       events.push({kind:'completed',minute,cityId:city(profile,m[1]),building:m[2],level:amount(m[3])});
+    } else if(/^Mercancías .+? \d\d\.\d\d\.\d{4} \d\d:\d\d (?:Tu tesorero recibe de buena gana la bonificación diaria de oro|Tu ciudad ha recibido [\d. ]+ por la bonificación diar[ií]a del nivel \d+\.)/.test(value)) {
+      // El icono del material puede faltar en el texto. No inferir el recurso.
+      events.push({kind:'daily_bonus',minute});
     } else if(/ha atacado y saqueado/.test(value)) events.push({kind:'raid',minute});
     else issues.add('unknown_advisor_row');
   }
@@ -290,13 +277,13 @@ export function detect(profile,base,input,recordedAt) {
   const refs={};
   if(census) refs.census={at:clockUTC(census.clock),rows:staffing(profile,census.rows)};
   if(buildings) refs.buildings={at:clockUTC(buildings.clock),rows:structures(profile,buildings.buildings)};
-  if(fleet) refs.fleet=fleetView(profile,fleet);
+  if(fleet) refs.fleet=inspectFleet(profile,fleet);
   const previous=prior.advisor?.at??base.advisorSince??base.openings.map(o=>o.at).sort().at(-1);
   check(utc(previous)<=base.knownAt,'Referencia de avisos futura');
   if(advisor) refs.advisor=advisorView(profile,advisor,previous,ledger,issues);
   const events=refs.advisor?.events??[];
   const changes=[...eco.changes,...compareReference(refs,prior)];
-  if(events.some(e=>e.kind==='arrival'&&refs.fleet?.movements.some(m=>routeMatch(e,m))))
+  if(events.some(e=>e.kind==='arrival'&&visibleTrips(refs.fleet).some(m=>routeMatch(e,m))))
     issues.add('overlapping_trip');
   const trips=classifyTrips(refs.fleet,eco,ledger,prior,issues);
   completedBetween(events,eco,ledger,prior,issues);
@@ -306,15 +293,18 @@ export function detect(profile,base,input,recordedAt) {
   for(const a of events.filter(v=>v.status==='outside_likely'))
     for(const r of Object.keys(a.cargo))for(const k of [a.originId,a.destinationId])claimed.add(id(k,r));
   const unexplained=eco.series.filter(s=>s.signal==='unexplained'&&!claimed.has(id(s.cityId,s.resource)));
+  // El saldo puede haberse recuperado por producción mientras el servicio
+  // sigue a cero. La tasa por sí sola no dice por qué dejó de servirse vino.
+  const stopped=eco.changes.filter(c=>c.kind==='consumption_changed' && c.before>0 && c.after===0);
   const next=new Set();
   if(!fleet && (unexplained.length || Object.values(eco.transit).some(n=>n>0))) next.add('merchant');
   if(!advisor && (unexplained.length || trips.length)) next.add('cities');
-  if(!census && eco.changes.some(v=>v.kind==='production_changed')) next.add('citizens');
+  if(!census && (stopped.length || eco.changes.some(v=>v.kind==='production_changed'))) next.add('citizens');
   if(!buildings && unexplained.some(s=>s.delta<0)) next.add('buildings');
   if(eco.common || eco.changes.some(v=>v.kind==='consumption_changed')) next.add('material:wine');
   for(const m of trips) for(const c of m.covered) if(!c.compatible)next.add('material:'+c.resource);
   const reviewTrips=next.has('merchant') || trips.some(t=>t.status!=='known') || events.some(e=>e.kind==='arrival') ||
-    issues.has('transit_mismatch') || issues.has('unclassified_ships') || issues.has('open_case') ||
+    issues.has('loading_in_progress') || issues.has('transit_mismatch') || issues.has('unclassified_ships') || issues.has('open_case') ||
     issues.has('known_conflict') || issues.has('uncovered_effect') || issues.has('declared_session');
   if(reviewTrips)next.add('cities');
   const likely=[...trips,...events].filter(t=>t.status==='outside_likely');
@@ -324,6 +314,14 @@ export function detect(profile,base,input,recordedAt) {
     fueraDeMargen:eco.all.count-eco.all.inside,pendientes:unexplained.length,
     transportesNuevos:likely.length,cambios:changes.length,avisosNuevos:events.length,
     revisarEnvios:reviewTrips,siguiente:[...next]};
+  // Vista descriptiva. Un mismo transporte puede aparecer en dos paneles.
+  if(refs.fleet) {
+    brief.enMarcha=trips.length;
+    brief.enCarga=refs.fleet.loading?.length??0;
+  }
+  if(advisor)brief.llegadas=events.filter(e=>e.kind==='arrival').length;
+  if(stopped.length)brief.tabernasEnCero=stopped.length;
+  if(refs.buildings && prior.buildings)brief.obrasRecienVisibles=changes.filter(c=>c.kind==='work_visible_since').length;
   if(eco.common)brief.vinoSinVariacion=eco.flatWine;
   if(missing.length)brief.sinVer=missing;
   return {version:1,knownAt:base.knownAt,at:times.sort().at(-1),brief,issues:[...issues],
