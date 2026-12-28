@@ -2,6 +2,7 @@
 // recursos con procedencia y hora propia. Nunca almacena HTML ni abre páginas.
 import { resources } from './catalog.mjs';
 import { utc } from './wine.mjs';
+import { createHash } from 'node:crypto';
 
 export function key(value) {
   if (typeof value !== 'string' || !value || value.trim() !== value) throw new TypeError('Clave inválida');
@@ -42,13 +43,19 @@ export function observations(db, record) {
     FROM resource_fields WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND recorded_at<=?
     ORDER BY observed_at, recorded_at, field_id`);
 
-  function capture(account, page) {
+  const seal = db.prepare(`INSERT INTO collection_receipts
+    (world_id,account_id,source,capture_id,recorded_at,fingerprint,transit,total)
+    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
+  const receipt = db.prepare(`SELECT fingerprint FROM collection_receipts
+    WHERE world_id=? AND account_id=? AND source=? AND capture_id=?`);
+  function capture(account, page, controls = null) {
     const {worldId, accountId} = account;
     const source = key(page.source), captureId = key(page.captureId), received = time(page.recordedAt);
     if (page.worldId !== key(worldId) || page.accountId !== key(accountId) ||
         !Array.isArray(page.cities) || !page.cities.length) throw new RangeError('Ámbito de página inválido');
     return transaction(db, () => {
       let inserted = 0, duplicates = 0, skipped = 0;
+      const items = [];
       for (const city of page.cities) {
         const cityId = key(city.id);
         for (const path of paths) {
@@ -64,6 +71,7 @@ export function observations(db, record) {
           let seen;
           try { seen = time(timestamp); } catch { skipped++; continue; }
           if (seen > received) { skipped++; continue; }
+          if (controls) items.push(JSON.stringify([cityId,path,seen,value]));
           let added;
           if (path === 'stocks.wine') {
             added = record({worldId, accountId, cityId}, {source, eventId: captureId, observedAt: seen,
@@ -79,6 +87,14 @@ export function observations(db, record) {
           if (added) inserted++;
           else duplicates++;
         }
+      }
+      if (controls) {
+        if (skipped || !items.length) throw new Error('Revisión incompleta');
+        const {transit = null, total = null} = controls;
+        const digest = createHash('sha256').update(JSON.stringify([items.sort(),transit,total])).digest('hex');
+        const id = [worldId,accountId,source,captureId];
+        if (!seal.run(...id,received,digest,transit,total).changes &&
+            receipt.get(...id).fingerprint !== digest) throw new Error('Colisión de revisión');
       }
       return {inserted, duplicates, skipped};
     }, true);

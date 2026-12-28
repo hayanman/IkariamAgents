@@ -70,6 +70,16 @@ CREATE TABLE IF NOT EXISTS resource_fields (
 CREATE INDEX IF NOT EXISTS by_resource_field
     ON resource_fields (world_id, account_id, city_id, path, observed_at DESC, recorded_at);
 
+-- H1.5.5.2. Una revisión de una vista tiene un único conjunto de campos.
+-- Los controles de la tabla nunca son saldos de ciudad ni pruebas de entrega.
+CREATE TABLE IF NOT EXISTS collection_receipts (
+    world_id TEXT NOT NULL, account_id TEXT NOT NULL, source TEXT NOT NULL,
+    capture_id TEXT NOT NULL, recorded_at TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    transit INTEGER CHECK(transit >= 0), total INTEGER CHECK(total >= transit),
+    CHECK((transit IS NULL) = (total IS NULL)),
+    PRIMARY KEY (world_id, account_id, source, capture_id)
+) STRICT, WITHOUT ROWID;
+
 -- La curva se guarda antes de conocer la hora de la siguiente visita.
 -- Se puede contrastar con una lectura inesperada sin interpolar el dato real.
 CREATE TABLE IF NOT EXISTS forecast_origins (
