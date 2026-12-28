@@ -1,5 +1,7 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.5** · [Sincronización inteligente](docs/sincronizacion.md) · [Catálogo de fuentes](docs/fuentes.md) · [Agenda](src/sync.mjs) · [Planificador](src/views.mjs) · [Lecturas](src/readings.mjs) · [Ejemplo](examples/sync.mjs) · [Pruebas](tests/sync.test.mjs)
+
 **H1.5.4** · [Margen diario y lecturas oportunistas](docs/incertidumbre.md) · [Cálculo](src/uncertainty.mjs) · [Registro](src/uncertainty-log.mjs) · [Ejemplo](examples/uncertainty.mjs) · [Pruebas](tests/uncertainty.test.mjs)
 
 **H1.5.3** · [Cómo reconocer un envío manual sin contarlo dos veces](docs/envios.md) · [Eventos](src/shipment-events.mjs) · [Registro SQLite](src/shipment-log.mjs) · [Ejemplo](examples/shipments.mjs) · [Pruebas](tests/shipments.test.mjs)
@@ -8,7 +10,7 @@
 
 **H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
 
-El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. H1.5.4 estima la incertidumbre y determina cuándo volver a observar el saldo. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. H1.5.4 estima la incertidumbre y determina cuándo volver a observar el saldo. H1.5.5 agrupa los plazos, elige vistas y comprueba qué falta tras cada captura. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
 
 ## H1 · Cómo representar una ciudad sin perder su historia
 
@@ -244,6 +246,17 @@ node --test ikanager/tests/*.test.mjs
 ```
 
 La política es experimental. Estas funciones calculan plazos en local. El lector de la página real, la programación de visitas y la ejecución de acciones quedan fuera de esta prueba.
+
+## H1.5.5 · Elegir las páginas de una visita
+
+Si falta vino en varias ciudades, un filtro global puede bastar. Si en una ciudad faltan cinco saldos y ya estamos en su puerto, podemos leerlos en la cabecera. La [guía](docs/sincronizacion.md) explica el seguimiento de plazos y cómo comprobar el resultado sin dar por buena una página incompleta. El [catálogo](docs/fuentes.md) separa campos visibles, indicios y fuentes pendientes.
+
+```sh
+node ikanager/examples/sync.mjs
+node ikanager/examples/sync.mjs --json
+node --test ikanager/tests/sync.test.mjs
+node --test ikanager/tests/*.test.mjs
+```
 
 ### Referencias técnicas
 

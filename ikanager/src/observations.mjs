@@ -104,5 +104,25 @@ export function observations(db, record) {
   function latest(city, path, knownAt) {
     return history(city, path, knownAt).at(-1) ?? {status: 'no_reading'};
   }
-  return {capture, history, latest};
+
+  // Un único corte para replanificar la visita. No se transfieren históricos
+  // completos ni se consulta cada pareja de ciudad y campo por separado.
+  const recent = db.prepare(`WITH samples AS (
+    SELECT city_id, path, observed_at, value FROM resource_fields
+      WHERE world_id=? AND account_id=? AND recorded_at<=? AND observed_at>=?
+    UNION ALL
+    SELECT city_id, 'stocks.wine', observed_at, units FROM wine_readings
+      WHERE world_id=? AND account_id=? AND recorded_at<=? AND observed_at>=?
+    ), ranked AS (
+    SELECT *, DENSE_RANK() OVER (PARTITION BY city_id, path ORDER BY observed_at DESC) AS position
+    FROM samples)
+    SELECT city_id AS cityId, path, observed_at AS observedAt,
+      CASE WHEN MIN(value)=MAX(value) THEN 'observed' ELSE 'conflict' END AS status
+    FROM ranked WHERE position=1 GROUP BY city_id, path, observed_at ORDER BY city_id, path`);
+  function since(account, sinceAt, knownAt) {
+    const args = [key(account.worldId),key(account.accountId),utc(knownAt),utc(sinceAt)];
+    if (knownAt < sinceAt) throw new RangeError('Corte anterior al inicio');
+    return recent.all(...args,...args);
+  }
+  return {capture, history, latest, since};
 }
