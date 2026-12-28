@@ -1,8 +1,10 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.2** · [Motor temporal explicado paso a paso](docs/tiempo.md) · [Código](src/temporal.mjs) · [Ejemplo](examples/temporal.mjs) · [Contraste independiente](tests/temporal-reference.test.mjs)
+
 **H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
 
-El proyecto parte de una lectura de vino en H1. H1.5.1 extiende el vocabulario para el simulador y clasifica cómo cambia cada dato. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
 
 ## H1 · Cómo representar una ciudad sin perder su historia
 
@@ -194,9 +196,22 @@ node ikanager/examples/catalog.mjs --json
 node --test ikanager/tests/*.test.mjs
 ```
 
-Para regenerar el diccionario tras modificar las definiciones se ejecuta `node ikanager/examples/catalog.mjs --markdown > ikanager/docs/variables.md`. Las pruebas detectan divergencias, duplicados, referencias ausentes y ciclos. El grafo devuelve **tipos** potencialmente afectados por otro tipo. La selección de la ciudad y del material concreto corresponderá al motor temporal.
+Para regenerar el diccionario tras modificar las definiciones se ejecuta `node ikanager/examples/catalog.mjs --markdown > ikanager/docs/variables.md`. Las pruebas detectan divergencias, duplicados, referencias ausentes y ciclos. El grafo devuelve **tipos** potencialmente afectados por otro tipo. El motor temporal recibe una ciudad y un material concretos y rechaza los movimientos de otra serie.
 
-**Límite del subhito.** Se ha implementado la clasificación. Quedan pendientes el motor de H1.5.2, la aplicación de eventos, la calibración del error, la política de visitas y el ciclo de ejecución de H2. Registrar un dato sobre ambrosía, compras o mensajes carece de efectos sobre el juego.
+Registrar un dato sobre ambrosía, compras o mensajes carece de efectos sobre el juego.
+
+## H1.5.2 · Motor temporal
+
+El [ejemplo del vino](docs/tiempo.md) parte de 2.000 unidades, una producción de 100 por hora y un consumo de 60. Seis horas después hay 2.240 previstas. Con una entrada de 500 y una salida de 300 el saldo ascendería a 2.440 si hay espacio. Con capacidad de 2.600 la misma secuencia deja 2.380 por saturación antes de la salida.
+
+El [motor](src/temporal.mjs) compara escenarios sin escribir previsiones exploratorias. Puede devolver el primer instante de llenado o agotamiento y el detalle de cada tramo. Los cambios se aportan ya identificados. La vinculación de las distintas evidencias de un movimiento corresponde a H1.5.3.
+
+Desde la raíz, con Node.js 24, se pueden ejecutar el ejemplo y la suite de Ikanager.
+
+```sh
+node ikanager/examples/temporal.mjs
+node --test ikanager/tests/*.test.mjs
+```
 
 ### Referencias técnicas
 
