@@ -67,11 +67,13 @@ export function createCollector(ledger,input) {
     views.set(type+':'+encodeURIComponent(cityId),{cityId});
   let pending = null;
 
-  function accept(view,revision,payload) {
+  function prepareCapture(view,revision,payload) {
+    key(revision);
+    if (!views.has(view)) throw new Error('Vista sin lector');
     const {worldId,accountId,observedAt,recordedAt,proof,settled,report,previous} = payload;
     if (worldId !== account.worldId || accountId !== account.accountId ||
         payload.view !== view || payload.revision !== revision) throw new Error('Identidad sin verificar');
-    if (proof === 'retained') return {status:'retained',inserted:0,duplicates:0,skipped:0};
+    if (proof === 'retained') return null;
     const {cityId,resource} = views.get(view);
     if (settled !== true || !['opened','filter'].includes(proof) ||
         utc(observedAt) > utc(recordedAt)) throw new Error('Renovación sin verificar');
@@ -88,8 +90,23 @@ export function createCollector(ledger,input) {
         throw new Error('Cabecera ajena');
       page = cityPage({...context,cityId,activeCityId:report.activeCityId,cells:report.cells});
     }
-    const result = ledger.observations.capture(account,page,controls);
-    return {status:result.inserted?'saved':'repeated',recordedAt,...result};
+    return {page,controls};
+  }
+
+  function accept(view,revision,payload) {
+    const item = prepareCapture(view,revision,payload);
+    if (!item) return {status:'retained',inserted:0,duplicates:0,skipped:0};
+    const result = ledger.observations.capture(account,item.page,item.controls);
+    return {status:result.inserted?'saved':'repeated',recordedAt:item.page.recordedAt,...result};
+  }
+
+  function captureBatch(samples) {
+    if (pending) throw new Error('Pestaña ocupada');
+    const entries = samples.map(s => prepareCapture(s.view,s.revision,s)).filter(Boolean);
+    const results = entries.length ? ledger.observations.captureBatch(account,entries) : [];
+    return {retained:samples.length-entries.length,
+      inserted:results.reduce((n,r)=>n+r.inserted,0),
+      duplicates:results.reduce((n,r)=>n+r.duplicates,0)};
   }
 
   // Una revisión identifica la apertura o el cambio de filtro, no cada llamada
@@ -149,5 +166,5 @@ export function createCollector(ledger,input) {
     return {...next.brief,lectura:result.status,insertados:result.inserted};
   }
 
-  return {capture,inspect,collectVisible,brief:(query,previous)=>inspect(query,previous).brief};
+  return {capture,captureBatch,inspect,collectVisible,brief:(query,previous)=>inspect(query,previous).brief};
 }

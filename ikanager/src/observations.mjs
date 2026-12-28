@@ -48,56 +48,63 @@ export function observations(db, record) {
     VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
   const receipt = db.prepare(`SELECT fingerprint FROM collection_receipts
     WHERE world_id=? AND account_id=? AND source=? AND capture_id=?`);
-  function capture(account, page, controls = null) {
+  function applyCapture(account, page, controls) {
     const {worldId, accountId} = account;
     const source = key(page.source), captureId = key(page.captureId), received = time(page.recordedAt);
     if (page.worldId !== key(worldId) || page.accountId !== key(accountId) ||
         !Array.isArray(page.cities) || !page.cities.length) throw new RangeError('Ámbito de página inválido');
-    return transaction(db, () => {
-      let inserted = 0, duplicates = 0, skipped = 0;
-      const items = [];
-      for (const city of page.cities) {
-        const cityId = key(city.id);
-        for (const path of paths) {
-          const [name, resource] = path.split('.');
-          const value = resource ? city[name]?.[resource] : city[name];
-          if (value === undefined) continue;
-          const timestamp = city.field_times?.[path] ?? (name === 'capacity' ? city.field_times?.capacity : null);
-          if (!timestamp || !Number.isFinite(value) || value < 0 ||
-              (isRate(path) ? value > Number.MAX_SAFE_INTEGER : !Number.isSafeInteger(value))) {
-            skipped++;
-            continue;
-          }
-          let seen;
-          try { seen = time(timestamp); } catch { skipped++; continue; }
-          if (seen > received) { skipped++; continue; }
-          if (controls) items.push(JSON.stringify([cityId,path,seen,value]));
-          let added;
-          if (path === 'stocks.wine') {
-            added = record({worldId, accountId, cityId}, {source, eventId: captureId, observedAt: seen,
-              recordedAt: received, units: value}).inserted;
-          } else {
-            const k = [worldId, accountId, cityId, path, source, captureId];
-            added = write.run(...k, seen, received, value).changes === 1;
-            if (!added) {
-              const first = previous.get(...k);
-              if (first.observed_at !== seen || first.value !== value) throw new Error('Colisión de campo');
-            }
-          }
-          if (added) inserted++;
-          else duplicates++;
+    let inserted = 0, duplicates = 0, skipped = 0;
+    const items = [];
+    for (const city of page.cities) {
+      const cityId = key(city.id);
+      for (const path of paths) {
+        const [name, resource] = path.split('.');
+        const value = resource ? city[name]?.[resource] : city[name];
+        if (value === undefined) continue;
+        const timestamp = city.field_times?.[path] ?? (name === 'capacity' ? city.field_times?.capacity : null);
+        if (!timestamp || !Number.isFinite(value) || value < 0 ||
+            (isRate(path) ? value > Number.MAX_SAFE_INTEGER : !Number.isSafeInteger(value))) {
+          skipped++;
+          continue;
         }
+        let seen;
+        try { seen = time(timestamp); } catch { skipped++; continue; }
+        if (seen > received) { skipped++; continue; }
+        if (controls) items.push(JSON.stringify([cityId,path,seen,value]));
+        let added;
+        if (path === 'stocks.wine') {
+          added = record({worldId, accountId, cityId}, {source, eventId: captureId, observedAt: seen,
+            recordedAt: received, units: value}).inserted;
+        } else {
+          const k = [worldId, accountId, cityId, path, source, captureId];
+          added = write.run(...k, seen, received, value).changes === 1;
+          if (!added) {
+            const first = previous.get(...k);
+            if (first.observed_at !== seen || first.value !== value) throw new Error('Colisión de campo');
+          }
+        }
+        if (added) inserted++;
+        else duplicates++;
       }
-      if (controls) {
-        if (skipped || !items.length) throw new Error('Revisión incompleta');
-        const {transit = null, total = null} = controls;
-        const digest = createHash('sha256').update(JSON.stringify([items.sort(),transit,total])).digest('hex');
-        const id = [worldId,accountId,source,captureId];
-        if (!seal.run(...id,received,digest,transit,total).changes &&
-            receipt.get(...id).fingerprint !== digest) throw new Error('Colisión de revisión');
-      }
-      return {inserted, duplicates, skipped};
-    }, true);
+    }
+    if (controls) {
+      if (skipped || !items.length) throw new Error('Revisión incompleta');
+      const {transit = null, total = null} = controls;
+      const digest = createHash('sha256').update(JSON.stringify([items.sort(),transit,total])).digest('hex');
+      const id = [worldId,accountId,source,captureId];
+      if (!seal.run(...id,received,digest,transit,total).changes &&
+          receipt.get(...id).fingerprint !== digest) throw new Error('Colisión de revisión');
+    }
+    return {inserted, duplicates, skipped};
+  }
+  function capture(account, page, controls = null) {
+    return transaction(db, () => applyCapture(account,page,controls), true);
+  }
+  // La validación y la lectura del navegador terminan antes de abrir el lote.
+  // Si la última revisión colisiona, se revierten también las anteriores.
+  function captureBatch(account, entries) {
+    return transaction(db, () => entries.map(({page,controls}) =>
+      applyCapture(account,page,controls ?? {})), true);
   }
 
   // Dos fuentes simultáneas que discrepan generan un único instante en conflicto.
@@ -140,5 +147,5 @@ export function observations(db, record) {
     if (knownAt < sinceAt) throw new RangeError('Corte anterior al inicio');
     return recent.all(...args,...args);
   }
-  return {capture, history, latest, since};
+  return {capture, captureBatch, history, latest, since};
 }

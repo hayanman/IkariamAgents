@@ -9,7 +9,7 @@ export function readVisibleMaterial(root = document) {
   const value = e => visible(e) ? e.innerText.replace(/[\u2066-\u2069\s]/g,'') : null;
   const table = root.querySelector('#resourceOverview table');
   const filter = root.querySelector('#typeSelector');
-  const clock = root.querySelector('#GF_toolbar .serverTime a');
+  const clock = root.querySelector('#GF_toolbar .serverTime a') ?? root.querySelector('.serverTime a');
   if (!visible(table) || !visible(filter) || !visible(clock)) throw new Error('Informe no visible');
   const label = filter.selectedOptions[0]?.textContent.trim();
   const wine = label === 'Vino';
