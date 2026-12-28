@@ -1,4 +1,10 @@
-# Ikanager · H1. Cómo representar una ciudad sin perder su historia
+# Ikanager · Modelo de datos del imperio
+
+**H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
+
+El proyecto parte de una lectura de vino en H1. H1.5.1 extiende el vocabulario para el simulador y clasifica cómo cambia cada dato. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+
+## H1 · Cómo representar una ciudad sin perder su historia
 
 **Estudio de arquitectura de datos y ejemplo ejecutable** · 28 de diciembre de 2026
 
@@ -133,7 +139,64 @@ A las 10:02 solo se conocía la lectura de 240. A las 10:10 ya se dispone de amb
 
 La verificación local cubre identidad, integridad de las relaciones, reimportación, cambio de nombre, recepción tardía, conflicto de fuentes, vigencia, cálculos, errores de entrada y recuperación desde otro proceso. El adaptador SQLite es una referencia de diseño. Se mantienen pendientes la persistencia gestionada en la nube, la concurrencia entre escritores, la recuperación de copias de seguridad y el ciclo de ejecución de acciones.
 
-La siguiente cuestión para H2 es cómo representar una intención, su reserva, el intento y la prueba del resultado. Una reserva puede reducir el saldo disponible para planificar sin cambiar el saldo observado. La misma distinción entre hechos y previsiones se aplicará a las acciones.
+Antes de abordar H2 se estudia cómo representar la evolución y la incertidumbre del imperio.
+
+<a id="h151"></a>
+
+## H1.5.1 · Qué cambia y qué evidencia necesitamos
+
+**Pregunta de diseño.** A las 10:00 hay 240 de vino. El consumo es de 60 por hora. La interfaz anuncia una llegada a las 11:00. ¿Qué podremos afirmar a las 11:05 sin volver a mirar?
+
+| Dato | Qué sabemos | Qué puede hacer el sistema con él |
+|---|---|---|
+| `resource.stock` | Se vieron 240 a las 10:00. | Mantener la lectura y proyectar un escenario. |
+| `wine.consumption` | Se consumían 60 por hora. | Aplicar la tasa durante el tramo en que siga siendo válida. |
+| `movement.eta` | Había una llegada prevista a las 11:00. | Proponer una revisión si cambia el plan. |
+| `movement.receipt` | Falta evidencia de recepción. | Mantener la entrega pendiente de comprobar. |
+| `wine.coverage` | Depende de saldo, tasa, carga y compromisos. | Indicar qué supuestos cambian la respuesta. |
+
+Con producción nula acreditada, consumo constante y sin otras salidas, el escenario sin entrega da 175 unidades a las 11:05. El escenario con entrega requiere conocer la carga, el momento y el espacio disponible. El hecho de que sean las 11:05 solo acredita que pasó el plazo.
+
+### Qué aporta cada definición
+
+El [diccionario](docs/variables.md) se genera desde una [fuente única](src/catalog.mjs). Las primeras trece áreas representan el juego y la última describe información interna para planificar y explicar cambios. Cada tipo especifica una clave, un significado, una unidad, una fuente prevista, un comportamiento y motivos de revisión. Los tipos derivados enumeran sus entradas. El inventario es ampliable. No se ha certificado la cobertura de todas las versiones, mundos o interfaces.
+
+- **Identidad.** Mundo y cuenta delimitan la información. Los saldos llevan ciudad y material. El tipo de barco distingue mercantes y cargueros. Dos puertos se distinguen por parcela. El nivel acabado, el activo, el encolado y el ofrecido son campos distintos.
+- **Tiempo.** Conservar en cada lectura fuente, evento, hora observada y hora de registro de H1. Una previsión se guarda por separado con su modelo y supuestos. El reloj por sí mismo nunca acredita el final de una obra, una entrega o la devolución de barcos.
+- **Ausencia.** Distinguir cero observado, campo ausente, dato que no aplica, conflicto y caducidad. La ausencia de una tasa de producción requiere evidencia adicional antes de asumir producción nula. Una colección vacía solo acredita ausencia cuando se conoce el alcance de la lectura.
+- **Vigencia.** La clase describe cómo cambia el dato. La decisión determina qué fiabilidad exige. Por ejemplo, se puede comparar dos rutas con una estimación pero se necesita comprobar los barcos antes de asignarlos. Los plazos concretos de revisión se calibrarán después.
+- **Coste.** Un campo nuevo se registra como pendiente de clasificación. Se conserva la observación original en privado. Una aplicación podrá consultar una sola ficha o un subconjunto. No es necesario enviar el catálogo completo al modelo en cada turno.
+
+Las claves públicas de recursos son `wood`, `wine`, `marble`, `crystal` y `sulfur`. El clasificador de nombres de partes urbanos reconoce saldos y producción por material, además de campos sencillos y colecciones. El alias de otro esquema, por ejemplo `glass`, requiere un adaptador explícito de esa fuente. El clasificador no interpreta valores ni supone que un bloque de edificios represente una sola parcela.
+
+### Cuando alguien juega entre lecturas
+
+Una observación válida actualiza el conocimiento del saldo. La causa es otra pregunta. [La clasificación de discrepancias](src/classification.mjs) conserva esa distinción. Un aviso como «he jugado» orienta la revisión de las decisiones que dependan del estado anterior. Si el ámbito es desconocido, se revisan primero los datos imprescindibles para la próxima decisión. Si se conocen origen, destino y material, se acota la revisión a los saldos, movimientos, barcos y compromisos afectados.
+
+| Señales ya vinculadas al caso | Clasificación | Lectura correcta |
+|---|---|---|
+| Solo una diferencia entre previsión y lectura | `unexplained` | Se desconoce la causa. |
+| Aviso del jugador | `manual_reported` | Existe una declaración de intervención. |
+| Registro de intervención relacionado | `manual_supported` | Hay respaldo para la hipótesis manual. Puede haber otros cambios. |
+| Intento pendiente de aclarar | `attempt_unresolved` | La diferencia no acredita el resultado de la orden. |
+| Indicios contradictorios o causas en competencia | `ambiguous` | Mantener las alternativas y buscar evidencia. |
+
+La relación con el caso exige revisar tiempo, material, ciudad e identificador cuando esté disponible. La función recibe señales previamente vinculadas. No decide esa relación por coincidencia de cantidades. Toda discrepancia aún sin conciliar se conserva al evaluar el error operativo y se excluye del ajuste de tasas. Un aviso tardío no cambia lo que se sabía antes. Si una nueva lectura ya incluye el gasto, descontarlo otra vez duplicaría la salida.
+
+### Comprobación reproducible
+
+Con Node.js 24 desde la raíz del repositorio se puede consultar una ficha, exportar el catálogo y ejecutar las comprobaciones.
+
+```sh
+node ikanager/examples/catalog.mjs movement.eta
+node ikanager/examples/catalog.mjs resource.stock
+node ikanager/examples/catalog.mjs --json
+node --test ikanager/tests/*.test.mjs
+```
+
+Para regenerar el diccionario tras modificar las definiciones se ejecuta `node ikanager/examples/catalog.mjs --markdown > ikanager/docs/variables.md`. Las pruebas detectan divergencias, duplicados, referencias ausentes y ciclos. El grafo devuelve **tipos** potencialmente afectados por otro tipo. La selección de la ciudad y del material concreto corresponderá al motor temporal.
+
+**Límite del subhito.** Se ha implementado la clasificación. Quedan pendientes el motor de H1.5.2, la aplicación de eventos, la calibración del error, la política de visitas y el ciclo de ejecución de H2. Registrar un dato sobre ambrosía, compras o mensajes carece de efectos sobre el juego.
 
 ### Referencias técnicas
 
