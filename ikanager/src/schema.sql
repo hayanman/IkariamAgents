@@ -40,3 +40,18 @@ CREATE TABLE IF NOT EXISTS wine_forecasts (
     estimated_units  REAL NOT NULL CHECK (estimated_units >= 0),
     UNIQUE (reading_id, model, known_at, target_at, net_use_per_hour, max_age_minutes)
 ) STRICT;
+
+-- H1.5.3. La identidad de la prueba es independiente de la del movimiento.
+-- Se conservan las pruebas. Los efectos se reconstruyen sin mutar los saldos.
+CREATE TABLE IF NOT EXISTS shipment_evidence (
+    world_id    TEXT NOT NULL,
+    account_id  TEXT NOT NULL,
+    source      TEXT NOT NULL,
+    evidence_id TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    payload     TEXT NOT NULL CHECK (json_valid(payload)),
+    PRIMARY KEY (world_id, account_id, source, evidence_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS shipment_at_cut
+    ON shipment_evidence (world_id, account_id, recorded_at, source, evidence_id);

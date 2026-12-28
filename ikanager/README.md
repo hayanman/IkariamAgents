@@ -1,10 +1,12 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.3** · [Cómo reconocer un envío manual sin contarlo dos veces](docs/envios.md) · [Eventos](src/shipment-events.mjs) · [Registro SQLite](src/shipment-log.mjs) · [Ejemplo](examples/shipments.mjs) · [Pruebas](tests/shipments.test.mjs)
+
 **H1.5.2** · [Motor temporal explicado paso a paso](docs/tiempo.md) · [Código](src/temporal.mjs) · [Ejemplo](examples/temporal.mjs) · [Contraste independiente](tests/temporal-reference.test.mjs)
 
 **H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
 
-El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
 
 ## H1 · Cómo representar una ciudad sin perder su historia
 
@@ -210,6 +212,20 @@ Desde la raíz, con Node.js 24, se pueden ejecutar el ejemplo y la suite de Ikan
 
 ```sh
 node ikanager/examples/temporal.mjs
+node --test ikanager/tests/*.test.mjs
+```
+
+## H1.5.3 · Eventos de transporte
+
+Si el jugador avisa de un envío y dos pantallas confirman la recepción, ¿cuántas veces sumamos la carga? [La guía](docs/envios.md) muestra cómo guardar cada prueba, reconocer un solo viaje y tener en cuenta que el saldo de destino puede incluir ya la recepción.
+
+El [registro](src/shipment-log.mjs) distingue el descuento en origen, la salida de los barcos, la recepción y la disponibilidad posterior de la flota. Una declaración sin identificador queda pendiente de contraste. Un movimiento con evidencia suficiente puede incorporarse aunque nadie haya avisado del envío. Las lecturas y los casos ficticios permiten probar estas reglas en SQLite. El módulo recibe datos normalizados y carece de conexión con el juego.
+
+Para proyectar con los eventos registrados se utiliza `ledger.shipments.projectWine`, `projectStock` o `projectMany`. Los ejemplos previos permanecen disponibles para estudiar los cálculos por separado.
+
+```sh
+node ikanager/examples/shipments.mjs
+node --test ikanager/tests/shipments.test.mjs
 node --test ikanager/tests/*.test.mjs
 ```
 
