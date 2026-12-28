@@ -1,5 +1,7 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.6** · [Comparar tres estrategias en un turno manual](docs/evaluacion.md) · [Flota y llegadas](src/fleet.mjs) · [Evaluación](src/evaluation.mjs) · [Casos reproducibles](tests/evaluation.test.mjs)
+
 **H1.5.5.4** · [Persistencia y recuperación entre sesiones](docs/persistencia.md) · [Inicio y cierre](bin/session.py) · [Controlador del almacenamiento](src/session-host.mjs) · [Aviso de envíos manuales](bin/manual.mjs) · [Pruebas](tests/session.test.mjs)
 
 Al comenzar una sesión con datos del imperio, recuperar primero la última copia confirmada y comprobar el recibo de inicio. Si hay envíos manuales pendientes, revisar la flota antes de calcular transportes. El arranque por sí solo no abre el juego. Al cerrar, guardar los cambios y confirmar la versión publicada.
