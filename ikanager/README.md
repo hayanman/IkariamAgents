@@ -1,12 +1,14 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.4** · [Margen diario y lecturas oportunistas](docs/incertidumbre.md) · [Cálculo](src/uncertainty.mjs) · [Registro](src/uncertainty-log.mjs) · [Ejemplo](examples/uncertainty.mjs) · [Pruebas](tests/uncertainty.test.mjs)
+
 **H1.5.3** · [Cómo reconocer un envío manual sin contarlo dos veces](docs/envios.md) · [Eventos](src/shipment-events.mjs) · [Registro SQLite](src/shipment-log.mjs) · [Ejemplo](examples/shipments.mjs) · [Pruebas](tests/shipments.test.mjs)
 
 **H1.5.2** · [Motor temporal explicado paso a paso](docs/tiempo.md) · [Código](src/temporal.mjs) · [Ejemplo](examples/temporal.mjs) · [Contraste independiente](tests/temporal-reference.test.mjs)
 
 **H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
 
-El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. H1.5.4 estima la incertidumbre y determina cuándo volver a observar el saldo. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
 
 ## H1 · Cómo representar una ciudad sin perder su historia
 
@@ -228,6 +230,20 @@ node ikanager/examples/shipments.mjs
 node --test ikanager/tests/shipments.test.mjs
 node --test ikanager/tests/*.test.mjs
 ```
+
+## H1.5.4 · Margen de error y lecturas oportunistas
+
+Se ensaya un margen inicial del **5 % acumulado en 24 horas**. En seis horas equivale a un 1,25 %. Se ajusta por separado el riesgo de gastar más de lo disponible y el de recibir una carga demasiado grande. La [guía](docs/incertidumbre.md) explica por qué una revisión integral diaria puede convivir con una comprobación puntual mucho antes.
+
+El [adaptador de lecturas](src/observations.mjs) reutiliza campos ya presentes en una respuesta interpretada. Cada dato conserva su propia hora. El pronóstico se puede guardar antes de conocer cuándo llegará la próxima lectura. La comparación posterior conserva los fallos operativos y acota qué resultados pueden estrechar el margen.
+
+```sh
+node ikanager/examples/uncertainty.mjs
+node --test ikanager/tests/uncertainty.test.mjs
+node --test ikanager/tests/*.test.mjs
+```
+
+La política es experimental. Estas funciones calculan plazos en local. El lector de la página real, la programación de visitas y la ejecución de acciones quedan fuera de esta prueba.
 
 ### Referencias técnicas
 

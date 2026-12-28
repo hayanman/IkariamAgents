@@ -55,3 +55,37 @@ CREATE TABLE IF NOT EXISTS shipment_evidence (
 
 CREATE INDEX IF NOT EXISTS shipment_at_cut
     ON shipment_evidence (world_id, account_id, recorded_at, source, evidence_id);
+
+-- H1.5.4. El vino sigue usando wine_readings. Cada campo extra conserva su reloj.
+CREATE TABLE IF NOT EXISTS resource_fields (
+    field_id INTEGER PRIMARY KEY,
+    world_id TEXT NOT NULL, account_id TEXT NOT NULL, city_id TEXT NOT NULL,
+    path TEXT NOT NULL, source TEXT NOT NULL, capture_id TEXT NOT NULL,
+    observed_at TEXT NOT NULL, recorded_at TEXT NOT NULL CHECK(recorded_at >= observed_at),
+    value REAL NOT NULL CHECK(value >= 0),
+    FOREIGN KEY (world_id, account_id, city_id) REFERENCES cities,
+    UNIQUE (world_id, account_id, city_id, path, source, capture_id)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS by_resource_field
+    ON resource_fields (world_id, account_id, city_id, path, observed_at DESC, recorded_at);
+
+-- La curva se guarda antes de conocer la hora de la siguiente visita.
+-- Se puede contrastar con una lectura inesperada sin interpolar el dato real.
+CREATE TABLE IF NOT EXISTS forecast_origins (
+    world_id TEXT NOT NULL, account_id TEXT NOT NULL, city_id TEXT NOT NULL,
+    resource TEXT NOT NULL, known_at TEXT NOT NULL, model TEXT NOT NULL,
+    curve TEXT NOT NULL CHECK(json_valid(curve)),
+    PRIMARY KEY (world_id, account_id, city_id, resource, model, known_at),
+    FOREIGN KEY (world_id, account_id, city_id) REFERENCES cities
+) STRICT, WITHOUT ROWID;
+
+-- El dictamen se registra aparte: por defecto ninguna comparación es limpia.
+CREATE TABLE IF NOT EXISTS forecast_reviews (
+    world_id TEXT NOT NULL, account_id TEXT NOT NULL, city_id TEXT NOT NULL,
+    resource TEXT NOT NULL, observed_at TEXT NOT NULL, recorded_at TEXT NOT NULL,
+    classification TEXT NOT NULL CHECK(classification IN ('clean','manual','unexplained')),
+    basis TEXT NOT NULL, CHECK(recorded_at >= observed_at),
+    PRIMARY KEY (world_id, account_id, city_id, resource, observed_at, recorded_at),
+    FOREIGN KEY (world_id, account_id, city_id) REFERENCES cities
+) STRICT, WITHOUT ROWID;

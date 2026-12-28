@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { MODEL, estimateWine, utc } from './wine.mjs';
 import { shipmentLog } from './shipment-log.mjs';
+import { observations } from './observations.mjs';
+import { uncertaintyLog } from './uncertainty-log.mjs';
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
@@ -18,10 +20,12 @@ function identity({ worldId, accountId, cityId }) {
 
 export function openLedger(path) {
   const db = new DatabaseSync(path);
-  let shipments;
+  let shipments, readings, uncertainty;
   try {
     db.exec(schema);
     shipments = shipmentLog(db, latest);
+    readings = observations(db, record);
+    uncertainty = uncertaintyLog(db, readings, shipments);
   } catch (error) {
     db.close();
     throw error;
@@ -96,5 +100,6 @@ export function openLedger(path) {
       GROUP BY c.world_id, c.account_id, c.city_id`).get(...key);
   }
 
-  return { saveCity, record, latest, forecast, summary, shipments, close: () => db.close() };
+  return { saveCity, record, latest, forecast, summary, shipments, observations: readings,
+    uncertainty, close: () => db.close() };
 }

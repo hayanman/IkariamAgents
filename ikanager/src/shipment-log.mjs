@@ -101,6 +101,16 @@ export function shipmentLog(db, latest) {
     return brief(review(account, knownAt), key);
   }
 
-  return {ingest, review, inspect, evidence, projectStock: scenario => projectStock(scenario),
+  // H1.5.4 reutiliza un único corte para auditar y evaluar varias ciudades.
+  function snapshot(account, knownAt) {
+    const report = review(account, knownAt);
+    return {report, project(scenario) {
+      if (scenario.knownAt !== knownAt || scenario.reading.worldId !== report.worldId ||
+          scenario.reading.accountId !== report.accountId) throw new RangeError('Cuenta o corte distinto');
+      return projectStock(scenario, report);
+    }};
+  }
+
+  return {ingest, review, inspect, evidence, snapshot, projectStock: scenario => projectStock(scenario),
     projectWine, projectMany};
 }

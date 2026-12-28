@@ -1,0 +1,108 @@
+// Adaptador de campos ya visibles y normalizados. Solo persiste números de
+// recursos con procedencia y hora propia. Nunca almacena HTML ni abre páginas.
+import { resources } from './catalog.mjs';
+import { utc } from './wine.mjs';
+
+export function key(value) {
+  if (typeof value !== 'string' || !value || value.trim() !== value) throw new TypeError('Clave inválida');
+  return value;
+}
+export function seriesKey({worldId, accountId, cityId, resource}) {
+  if (!resources.includes(resource)) throw new TypeError('Recurso desconocido');
+  return [worldId, accountId, cityId, resource].map(key);
+}
+
+export function transaction(db, fn, write = false) {
+  db.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN');
+  try {
+    const value = fn();
+    db.exec('COMMIT');
+    return value;
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+const paths = [...resources.flatMap(r => ['stocks.', 'production_per_hour.', 'capacity.'].map(p => p + r)),
+  'wine_consumption_per_hour'];
+const time = value => utc(typeof value === 'string' ? value.replace(/\.000Z$/, 'Z') : value);
+const isRate = p => p.endsWith('_per_hour') || p.startsWith('production_per_hour.');
+
+export function observations(db, record) {
+  const write = db.prepare(`INSERT INTO resource_fields
+    (world_id,account_id,city_id,path,source,capture_id,observed_at,recorded_at,value)
+    VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
+  const previous = db.prepare(`SELECT observed_at, value FROM resource_fields
+    WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND source=? AND capture_id=?`);
+  const wine = db.prepare(`SELECT reading_id AS id, observed_at, recorded_at, units AS value, source
+    FROM wine_readings WHERE world_id=? AND account_id=? AND city_id=? AND recorded_at<=?
+    ORDER BY observed_at, recorded_at, reading_id`);
+  const other = db.prepare(`SELECT field_id AS id, observed_at, recorded_at, value, source
+    FROM resource_fields WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND recorded_at<=?
+    ORDER BY observed_at, recorded_at, field_id`);
+
+  function capture(account, page) {
+    const {worldId, accountId} = account;
+    const source = key(page.source), captureId = key(page.captureId), received = time(page.recordedAt);
+    if (page.worldId !== key(worldId) || page.accountId !== key(accountId) ||
+        !Array.isArray(page.cities) || !page.cities.length) throw new RangeError('Ámbito de página inválido');
+    return transaction(db, () => {
+      let inserted = 0, duplicates = 0, skipped = 0;
+      for (const city of page.cities) {
+        const cityId = key(city.id);
+        for (const path of paths) {
+          const [name, resource] = path.split('.');
+          const value = resource ? city[name]?.[resource] : city[name];
+          if (value === undefined) continue;
+          const timestamp = city.field_times?.[path] ?? (name === 'capacity' ? city.field_times?.capacity : null);
+          if (!timestamp || !Number.isFinite(value) || value < 0 ||
+              (isRate(path) ? value > Number.MAX_SAFE_INTEGER : !Number.isSafeInteger(value))) {
+            skipped++;
+            continue;
+          }
+          let seen;
+          try { seen = time(timestamp); } catch { skipped++; continue; }
+          if (seen > received) { skipped++; continue; }
+          let added;
+          if (path === 'stocks.wine') {
+            added = record({worldId, accountId, cityId}, {source, eventId: captureId, observedAt: seen,
+              recordedAt: received, units: value}).inserted;
+          } else {
+            const k = [worldId, accountId, cityId, path, source, captureId];
+            added = write.run(...k, seen, received, value).changes === 1;
+            if (!added) {
+              const first = previous.get(...k);
+              if (first.observed_at !== seen || first.value !== value) throw new Error('Colisión de campo');
+            }
+          }
+          if (added) inserted++;
+          else duplicates++;
+        }
+      }
+      return {inserted, duplicates, skipped};
+    }, true);
+  }
+
+  // Dos fuentes simultáneas que discrepan generan un único instante en conflicto.
+  function history(city, path, knownAt) {
+    if (!paths.includes(path)) throw new TypeError('Campo no admitido');
+    const k = [key(city.worldId), key(city.accountId), key(city.cityId)];
+    const rows = path === 'stocks.wine' ? wine.all(...k, utc(knownAt)) : other.all(...k, path, utc(knownAt));
+    const list = [];
+    for (const r of rows) {
+      const last = list.at(-1);
+      if (last?.observedAt === r.observed_at) {
+        if (last.units !== r.value) list[list.length - 1] = {observedAt: r.observed_at, status: 'conflict'};
+      } else {
+        list.push({status: 'observed', observedAt: r.observed_at, recordedAt: r.recorded_at,
+          units: r.value, source: r.source, readingId: String(r.id)});
+      }
+    }
+    return list;
+  }
+  function latest(city, path, knownAt) {
+    return history(city, path, knownAt).at(-1) ?? {status: 'no_reading'};
+  }
+  return {capture, history, latest};
+}
