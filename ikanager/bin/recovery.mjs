@@ -5,6 +5,7 @@ import {empireReader} from '../src/empire.mjs';
 import {shipmentLog} from '../src/shipment-log.mjs';
 import {createCollector} from '../src/collector.mjs';
 import {utc} from '../src/wine.mjs';
+import {watchHistory} from '../src/watch-log.mjs';
 
 const [path,config,when]=process.argv.slice(2);
 const db=new DatabaseSync(path,{readOnly:true});
@@ -20,7 +21,16 @@ try {
   const conflicts=report.movements.filter(m=>m.conflicts.length).length;
   if (pending) brief.casosPendientes=pending;
   if (conflicts) brief.movimientosEnConflicto=conflicts;
-  if (report.pendingSessions.length) {
+  const watch=watchHistory(db,profile.account,knownAt);
+  if(watch.latest) {
+    brief.ultimaDeteccion=watch.latest.brief.estado;
+    if(watch.latest.eco.common)brief.contrastarVino=true;
+    if(watch.pending.length) {
+      brief.revisionesPendientes=watch.pending.length;
+      if(brief.estado==='completo')brief.estado='revisar';
+    }
+  }
+  if (report.pendingSessions.length || watch.pending.some(item=>item.shipments)) {
     brief.revisarEnvios=true;
     brief.siguiente='merchant';
     // Las aperturas anteriores eran solo de materiales. Recalcular tras verificar la flota.

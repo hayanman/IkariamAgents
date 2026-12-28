@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.7** · [Detectar intervenciones sin aviso](docs/deteccion.md) · [Detector](src/silent.mjs) · [Persistencia de revisiones](src/watch-log.mjs) · [Analizar una captura](bin/watch.mjs) · [Pruebas](tests/silent.test.mjs)
+
+En cada sesión de lectura, comparar los informes renovados con la copia anterior antes de efectuar el cierre. La ausencia de aviso no confirma que la cuenta haya permanecido inactiva.
+
 **H1.5.6** · [Comparar tres estrategias en un turno manual](docs/evaluacion.md) · [Flota y llegadas](src/fleet.mjs) · [Evaluación](src/evaluation.mjs) · [Casos reproducibles](tests/evaluation.test.mjs)
 
 **H1.5.5.4** · [Persistencia y recuperación entre sesiones](docs/persistencia.md) · [Inicio y cierre](bin/session.py) · [Controlador del almacenamiento](src/session-host.mjs) · [Aviso de envíos manuales](bin/manual.mjs) · [Pruebas](tests/session.test.mjs)

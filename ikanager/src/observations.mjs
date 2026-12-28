@@ -102,9 +102,13 @@ export function observations(db, record) {
   }
   // La validación y la lectura del navegador terminan antes de abrir el lote.
   // Si la última revisión colisiona, se revierten también las anteriores.
-  function captureBatch(account, entries) {
-    return transaction(db, () => entries.map(({page,controls}) =>
-      applyCapture(account,page,controls ?? {})), true);
+  function captureBatch(account, entries, finish = null) {
+    return transaction(db, () => {
+      const results=entries.map(({page,controls})=>applyCapture(account,page,controls ?? {}));
+      // Solo para escritura síncrona del diagnóstico en la misma base.
+      if(finish && finish()!==undefined) throw new Error('Finalización de lote inválida');
+      return results;
+    }, true);
   }
 
   // Dos fuentes simultáneas que discrepan generan un único instante en conflicto.

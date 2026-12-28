@@ -5,6 +5,7 @@ import { shipmentLog } from './shipment-log.mjs';
 import { observations } from './observations.mjs';
 import { uncertaintyLog } from './uncertainty-log.mjs';
 import { empireReader } from './empire.mjs';
+import { watchJournal } from './watch-log.mjs';
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
@@ -103,5 +104,6 @@ export function openLedger(path) {
   }
 
   return { saveCity, record, latest, forecast, summary, shipments, observations: readings, empire,
+    watch:watchJournal(db,readings,shipments,empire),
     uncertainty, close: () => db.close() };
 }
