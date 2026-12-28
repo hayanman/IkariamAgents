@@ -137,6 +137,11 @@ export function createCollector(ledger,input) {
       edadMaxSeg:snapshot.oldest?(Date.parse(knownAt)-Date.parse(snapshot.oldest))/1000:null
     };
     if (stale) brief.caducados=stale;
+    if (snapshot.counts.review) brief.saldosPorRevisar=snapshot.counts.review;
+    if (ledger.shipments?.review(account,knownAt).pendingSessions?.length) {
+      brief.revisarEnvios=true;
+      if (brief.estado==='completo') brief.estado='revisar';
+    }
     if (missing) brief.ausentes=missing;
     if (conflict) brief.conflictos=conflict;
     if (changes) brief.cambios=changes.length;

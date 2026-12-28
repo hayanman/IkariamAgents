@@ -5,6 +5,7 @@ import { utc } from './wine.mjs';
 
 const allowed = new Map([
   ['attempt', ['ikanager']], ['notice', ['player']], ['session', ['player']],
+  ['session_review', ['review']],
   ['hint', ['balance', 'port', 'fleet', 'cities', 'movements']],
   ['reference', ['cities', 'fleet', 'movements']],
   ['link', ['review']], ['departure', ['fleet', 'movements', 'port']],
@@ -51,8 +52,14 @@ export function normalize(input) {
   if (utc(input.recordedAt) < observedAt) throw new RangeError('Registro anterior a la observación');
   const fact = {kind, source, evidenceId: text(input.evidenceId), observedAt};
   if (kind === 'session') {
-    validateFields(input, []);
-    return fact;
+    validateFields(input, ['activity']);
+    if (input.activity == null) return fact;
+    if (input.activity !== 'shipments') throw new TypeError('Actividad desconocida');
+    return {...fact, activity:input.activity};
+  }
+  if (kind === 'session_review') {
+    validateFields(input, ['sessionId','basis']);
+    return {...fact, sessionId:text(input.sessionId), basis:text(input.basis)};
   }
   if (kind === 'reference') {
     validateFields(input, ['movementId']);
@@ -210,7 +217,13 @@ export function reconcile(scope, rows, knownAt) {
     m.attribution = attempts.length > 1 || (attempts.length && reported) ? 'ambiguous' :
       reported ? 'manual_reported' : attempts.length ? 'attempt_linked' : 'unattributed';
   }
+  // El aviso acredita una intervención, nunca una cantidad o una hora de salida.
+  // La revisión documentada de movimientos se distingue de actualizar los saldos.
+  const manualShipments=rows.filter(r=>r.kind==='session' && r.activity==='shipments');
+  const pendingSessions=manualShipments.filter(s=>!rows.some(r=>r.kind==='session_review' &&
+    r.sessionId===s.evidenceId && r.observedAt>s.observedAt && r.recordedAt>=s.recordedAt));
   return {...scope, knownAt, evidenceCount: rows.length, movements, cases: local,
+    pendingSessions:pendingSessions.map(ref),
     sessions: rows.filter(r => r.kind === 'session').map(r => r.observedAt),
     orphanRefs, references, effects: movements.flatMap(m => effectsFor(scope, m))};
 }
@@ -248,7 +261,8 @@ function affects(route, cityId, resource) {
 // Una lectura de apertura se considera posterior a los efectos del mismo segundo.
 export function adjustments(report, {cityId, resource, observedAt}) {
   const issues = [], changes = [], covered = [];
-  if (report.sessions.some(t => t > observedAt)) issues.push({reason: 'manual_session'});
+  if (report.sessions.some(t => t >= observedAt)) issues.push({reason: 'manual_session'});
+  else if (report.pendingSessions?.length) issues.push({reason: 'manual_shipments_pending'});
   for (const c of report.cases) {
     if (c.status !== 'linked' && c.routes.some(r => affects(r, cityId, resource))) {
       issues.push({caseId: c.caseId, reason: c.status});

@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.5.4** · [Persistencia y recuperación entre sesiones](docs/persistencia.md) · [Inicio y cierre](bin/session.py) · [Controlador del almacenamiento](src/session-host.mjs) · [Aviso de envíos manuales](bin/manual.mjs) · [Pruebas](tests/session.test.mjs)
+
+Al comenzar una sesión con datos del imperio, recuperar primero la última copia confirmada y comprobar el recibo de inicio. Si hay envíos manuales pendientes, revisar la flota antes de calcular transportes. El arranque por sí solo no abre el juego. Al cerrar, guardar los cambios y confirmar la versión publicada.
+
 **H1.5.5.3** · [Del navegador a SQLite](docs/integracion.md) · [Controlador](src/producer.mjs) · [Intercambio](src/exchange.mjs) · [Receptor](bin/receive.mjs) · [Ejemplo](examples/exchange.mjs) · [Pruebas](tests/exchange.test.mjs)
 
 **H1.5.5.2** · [Recolección con un presupuesto de tokens](docs/recoleccion.md) · [Recolector](src/collector.mjs) · [Intercambio compacto](src/material-batch.mjs) · [Ejemplo medible](examples/collector.mjs) · [Pruebas](tests/collector.test.mjs)

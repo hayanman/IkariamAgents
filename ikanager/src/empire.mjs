@@ -33,6 +33,9 @@ export function empireReader(db) {
     FROM json_each($targets)
   ), samples AS (${branch(true)} UNION ALL ${branch(false)})
   SELECT idx, observed_at AS observedAt, MIN(recorded_at) AS firstRecordedAt,
+    (SELECT MAX(json_extract(payload,'$.observedAt')) FROM shipment_evidence
+      WHERE world_id=$world AND account_id=$account AND recorded_at<=$cut
+      AND source='player' AND json_extract(payload,'$.kind')='session') AS manualAt,
     MIN(amount) AS low, MAX(amount) AS high
   FROM samples GROUP BY idx, observed_at ORDER BY idx`);
 
@@ -49,9 +52,10 @@ export function empireReader(db) {
     const counts = {observed:0,stale:0,missing:0,conflict:0};
     const fields = goals.map((g,i) => {
       const row = latest.get(i);
+      const needsCheck = g.field==='resource.stock' && row?.manualAt && row.observedAt<=row.manualAt;
       const status = !row ? 'missing' : row.low !== row.high ? 'conflict' :
-        row.observedAt < validFrom ? 'stale' : 'observed';
-      counts[status]++;
+        row.observedAt < validFrom ? 'stale' : needsCheck ? 'review' : 'observed';
+      counts[status]=(counts[status]??0)+1;
       // Los valores antiguos o ambiguos nunca computan como saldo utilizable.
       return {...g,status,observedAt:row?.observedAt ?? null,firstRecordedAt:row?.firstRecordedAt ?? null,
         value:status === 'observed' ? row.low : null};

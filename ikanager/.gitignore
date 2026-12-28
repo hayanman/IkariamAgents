@@ -2,3 +2,11 @@
 *.db
 *.db-*
 private/
+__pycache__/
+*.pyc
+perfil.json
+sesion.json
+candidato.json
+salida/
+*-Inicio.json
+*-g*.zip
