@@ -251,6 +251,8 @@ La política es experimental. Estas funciones calculan plazos en local. El lecto
 
 Si falta vino en varias ciudades, un filtro global puede bastar. Si en una ciudad faltan cinco saldos y ya estamos en su puerto, podemos leerlos en la cabecera. La [guía](docs/sincronizacion.md) explica el seguimiento de plazos y cómo comprobar el resultado sin dar por buena una página incompleta. El [catálogo](docs/fuentes.md) separa campos visibles, indicios y fuentes pendientes.
 
+El [lector del informe imperial](src/visible-material.mjs) extrae las filas visibles de todas las ciudades para el material seleccionado. La [prueba de integración](tests/visible-material.test.mjs) comprueba los totales y el registro en SQLite.
+
 ```sh
 node ikanager/examples/sync.mjs
 node ikanager/examples/sync.mjs --json

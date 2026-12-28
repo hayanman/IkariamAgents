@@ -48,6 +48,29 @@ El método `exact` indica que se terminó la búsqueda de cobertura de los objet
 4. [`cityPage`](../src/readings.mjs) recibe la cabecera de la ciudad y, si están disponibles, las ayudas. Contrasta cada etiqueta y trata `glass` como cristal. Un guion conserva la ausencia de dato. Un cero explícito sí es una medida. Una cantidad abreviada en millones no se guarda como exacta.
 5. Conservar hora de lectura, hora de registro y procedencia. En una tabla se pueden indicar `stockAt`, `productionAt` y `consumptionAt` por fila. Si una celda se arrastra, se mantiene su hora anterior. Un valor temporal explícito `null` excluye el campo. Una consulta del DOM no demuestra a qué segundo se actualizó el servidor. No convertir una repetición de pantalla en una muestra independiente para calibrar errores.
 
+### Lectura directa de los campos visibles
+
+El [lector del informe](../src/visible-material.mjs) permite obtener en bloque las filas de las ciudades sin abrir cada una. Se probó sobre los cinco filtros de la interfaz española. La inspección del DOM es equivalente a leer los elementos representados en la página. El ensayo no tuvo acceso al tráfico del panel Network. Se desconoce si una respuesta de red contiene más información.
+
+1. Abrir el informe con acceso ya disponible. Seleccionar un material y comprobar la renovación de las filas. El rótulo puede adelantarse a los datos. Comparar por identificador de ciudad, sin depender de la posición en la tabla. Si dos filtros muestran los mismos saldos y no se puede acreditar el cambio, se descarta la muestra.
+2. Evaluar la función autónoma `readVisibleMaterial` sobre el documento visible. El lector devuelve la hora mostrada, el material, las filas compactas, el transporte y el total. La hora del juego acredita el momento de la inspección. Una vista que lleva tiempo abierta puede conservar la tabla anterior aunque el reloj siga avanzando.
+3. Si el total está abreviado en millones, pasar el cursor sobre él y volver a leer. Se observó que la ayuda de un material podía persistir al cambiar el filtro. Una celda exacta tiene prioridad. Ante una abreviatura, la ayuda debe concordar con la escala indicada y con la suma exacta de las ciudades más el transporte.
+4. En local, `visibleMaterialPage(report, context)` valida ciudades, tiempos y controles, y prepara una captura para `ledger.observations.capture`. El contexto indica mundo y cuenta ya verificados, lista de identificadores esperados, material solicitado, identidad y horas de captura. También exige confirmación de carga y, si hubo un cambio de material, el informe anterior. Las tasas ausentes se mantienen desconocidas.
+
+Ejemplo para un informe recién cargado cuya procedencia ya se verificó. El navegador devuelve `report`. El adaptador local recibe el contexto por separado. Una repetición de la misma captura debe conservar el código y el instante originales.
+
+```js
+import {visibleMaterialPage} from '../src/visible-material.mjs';
+
+const page = visibleMaterialPage(report, {
+  ...account, cityIds, captureId, observedAt, recordedAt, requested: 'wine',
+  settled: loadConfirmed, switched: true, previous
+});
+const counts = ledger.observations.capture(account, page);
+```
+
+El lector no cambia de filtro, no inicia una sesión y no realiza peticiones propias. El juego puede hacer peticiones al cambiar la vista. Las [pruebas](../tests/visible-material.test.mjs) incluyen una ayuda antigua, un total redondeado, una tabla incompleta, un cambio de filtro sin renovar y una captura repetida.
+
 ## 5. Registrar solo lo observado
 
 El adaptador admite existencias, producción, capacidad y consumo de vino. Los demás tipos del catálogo tienen distinto grado de verificación y todavía no cuentan con persistencia automática en este módulo. Por ejemplo, se puede confirmar que se leyó la columna de fases de la flota. La identidad y el efecto de cada envío exigen sus pruebas propias.
