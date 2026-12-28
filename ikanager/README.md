@@ -1,5 +1,7 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.5.1** · [Qué puede obtenerse en una consulta e investigación de IkaEasy](docs/acceso.md) · [Inventario local](src/empire.mjs) · [Ejemplo](examples/empire.mjs) · [Pruebas](tests/empire.test.mjs)
+
 **H1.5.5** · [Sincronización inteligente](docs/sincronizacion.md) · [Catálogo de fuentes](docs/fuentes.md) · [Agenda](src/sync.mjs) · [Planificador](src/views.mjs) · [Lecturas](src/readings.mjs) · [Ejemplo](examples/sync.mjs) · [Pruebas](tests/sync.test.mjs)
 
 **H1.5.4** · [Margen diario y lecturas oportunistas](docs/incertidumbre.md) · [Cálculo](src/uncertainty.mjs) · [Registro](src/uncertainty-log.mjs) · [Ejemplo](examples/uncertainty.mjs) · [Pruebas](tests/uncertainty.test.mjs)
@@ -10,7 +12,7 @@
 
 **H1.5.1** · [Guía de clasificación](#h151) · [Diccionario completo](docs/variables.md) · [Ejemplo ejecutable](examples/catalog.mjs) · [Pruebas](tests/catalog.test.mjs)
 
-El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. H1.5.4 estima la incertidumbre y determina cuándo volver a observar el saldo. H1.5.5 agrupa los plazos, elige vistas y comprueba qué falta tras cada captura. Todo el trabajo de esta carpeta se puede comprobar sin conexión con el juego.
+El proyecto parte de una lectura de vino en H1. H1.5.1 clasifica cómo cambia cada dato. H1.5.2 calcula la evolución del saldo de un material en una ciudad. H1.5.3 identifica los efectos de cada envío y los integra en ese cálculo. H1.5.4 estima la incertidumbre y determina cuándo volver a observar el saldo. H1.5.5 agrupa los plazos, elige vistas y comprueba qué falta tras cada captura. H1.5.5.1 reúne las últimas observaciones económicas en una consulta local e identifica los campos que merecen otra visita. Los ejemplos y pruebas de esta carpeta se ejecutan sin conexión con el juego.
 
 ## H1 · Cómo representar una ciudad sin perder su historia
 

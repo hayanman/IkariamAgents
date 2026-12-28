@@ -26,6 +26,10 @@ export const sources = Object.freeze([
     {premium: true, partial: 'site.level movement.cargo'}),
   view('aggregate', 'Informe · Todas las materias primas', 'empire', '',
     'Agrega materiales por ciudad. No permite desglosar saldos ni demostrar llegadas.', {premium: true, partial: 'resource.stock'}),
+  view('palace', 'Palacio de la capital · Ciudades del imperio', 'empire',
+    'account.government island.name island.location island.luxury',
+    'Una fila por ciudad propia. El icono indica el recurso de la isla. Validar las identidades antes de asociar niveles. Los costes de ampliación no son existencias.',
+    {partial:'city.name city.island building.level account.cities'}),
   view('citizens', 'Informe · Ciudadanos', 'empire',
     'population.total population.limit population.growth population.satisfaction population.free population.priests ' +
     'research.scientists research.capacity',
