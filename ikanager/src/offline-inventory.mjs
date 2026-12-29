@@ -82,8 +82,11 @@ export function compareProjections(live,rebuilt) {
 export function asReading(state,page,rows) {
   const {scope,rules,book}=state;
   const {recordedAt,fleet}=page;
-  const balances=rows.map(({cityId,stock,capacity})=>({cityId,resource:'wine',
-    stock:stock.units,capacity:capacity.units,observedAt:stock.observedAt}));
+  const balances=rows.map(({cityId,stock,capacity})=>{
+    const floor=rules.floors?.find(x=>x.cityId===cityId)?.units;
+    return {cityId,resource:'wine',stock:stock.units,capacity:capacity.units,
+      observedAt:stock.observedAt,...(floor===undefined?{}:{floor})};
+  });
   return {...scopeOf(scope),mode:rules.mode,rulesVersion:rules.version,recordedAt,
     version:book?book.review(recordedAt).version+1:1,maxAgeSeconds:rules.maxAgeSeconds,fleet,balances};
 }
@@ -114,6 +117,8 @@ export function simulate(state,input) {
   const reason=dependency(state,intent,knownAt);
   if(reason)return {status:'blocked',reason};
   if(view.commitments.length||view.attempts)return {status:'blocked',reason:'check_existing_transfers'};
+  const origin=view.balances.find(b=>b.cityId===intent.originId);
+  if(origin.floor&&amount>origin.available)return {status:'blocked',reason:'stock_short'};
   if(!view.fleet.fresh||intent.ships>view.fleet.availableShips||
     intent.ships!==Math.ceil(amount/view.fleet.perShip))return {status:'blocked',reason:'check_fleet'};
   function project(cityId,kind,at) {

@@ -11,6 +11,7 @@ import {provision,checkReference,attachHead,initializeHead,verifyHead,advanceHea
   from './session-head.mjs';
 import {RecoveryError,position,compare} from './session-recovery.mjs';
 import {projection,simulate} from './offline-inventory.mjs';
+import {coverage,stockOutlook} from './offline-coverage.mjs';
 import {start,clean,change,review,brief,MODEL} from './offline-model.mjs';
 import {initialize,append,rebuild,recover,inMemory,pack} from './offline-store.mjs';
 
@@ -97,7 +98,11 @@ export function openOffline(reference,account,copy) {
 
   return {
     capture:page=>write('capture',page),
-    simulate:input=>run(state=>simulate(state,clean(input)),{current:true}),
+    simulate:input=>run(state=>{
+      const request=clean(input);
+      return request.kind==='coverage'?coverage(state,request):simulate(state,request);
+    },{current:true}),
+    stockOutlook:input=>run(state=>stockOutlook(state,clean(input)),{current:true}),
     propose:event=>write('propose',event),
     reserve:request=>write('reserve',request),
     tryOnce,

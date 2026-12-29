@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H3.3 · Decidir la carga mínima** · [Guía](docs/cobertura.md) · [Cálculo](src/offline-coverage.mjs) · [Ejemplo](examples/offline-coverage.mjs) · [Pruebas](tests/offline-coverage.test.mjs)
+
+¿Cuánto vino hay que enviar para mantener el suministro hasta una hora determinada? Ejecutar `node ikanager/examples/offline-coverage.mjs` desde la raíz con Node 24 para comparar dos referencias de tiempo y un viaje que llegaría tarde. El cálculo deja intactas las existencias y las reservas.
+
 **H3.2 · Evidencia tras el reinicio** · [Guía](docs/evidencia-tardia.md) · [Interfaz](src/offline-evidence.mjs) · [Ejemplo](examples/offline-evidence.mjs) · [Pruebas](tests/offline-evidence.test.mjs)
 
 ¿Basta con ver el barco libre para dar por entregado el vino? Ejecutar `node ikanager/examples/offline-evidence.mjs` desde la raíz con Node 24. El ejemplo compara una recepción acreditada dos veces con una prueba independiente sobre la flota. Ambas parten de la misma copia de consulta.

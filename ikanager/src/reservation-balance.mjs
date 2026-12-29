@@ -91,6 +91,7 @@ export function project(s,operations,at) {
   const availableShips=Math.max(0,fleet.availableShips-reservedShips);
   const fresh=valid(s.fleet.observedAt)&&(!s.refreshBy||at<s.refreshBy);
   return {balances:rows,commitments,fleet:{...fleet,observedAt:s.fleet.observedAt,fresh,
+    ...(s.refreshBy?{refreshBy:s.refreshBy}:{}),
     free:fleet.availableShips,reservedShips,availableShips,capacity:units(availableShips*fleet.perShip),
     deficit:Math.max(0,reservedShips-fleet.availableShips)}};
 }

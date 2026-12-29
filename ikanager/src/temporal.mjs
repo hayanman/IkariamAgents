@@ -51,6 +51,33 @@ function conditions({ productionPerHour, consumptionPerHour, capacity }) {
   return { net: rate(productionPerHour) - rate(consumptionPerHour), limit: stock(capacity) };
 }
 
+// Un tramo sin cambios y con las mismas unidades exactas que simulateStock.
+// La cobertura comienza en el corte, aunque la observación sea anterior.
+export function constantBalance({units,ageSeconds,...rates}) {
+  const {net,limit}=conditions(rates);
+  const initial=stock(units);
+  if(initial>limit)throw new RangeError('Saldo superior al depósito');
+  const clamp=x=>x<0n?0n:x>limit?limit:x;
+  const now=clamp(initial+net*BigInt(natural(ageSeconds)));
+  const after=t=>clamp(now+net*BigInt(natural(t)));
+  const loss=net<0n?-net:0n;
+  const duration=x=>loss?Number(x/loss)+Number(x%loss)/Number(loss):null;
+
+  function coverage(travelSeconds,untilSeconds) {
+    const before=after(travelSeconds);
+    const missing=loss*BigInt(natural(untilSeconds))-now;
+    const late=loss*BigInt(travelSeconds)-now;
+    const base={estimatedNow:amount(now),beforeArrival:amount(before),unassistedSeconds:duration(now)};
+    // Agotarse justo al recibir es admisible. Una fracción de segundo sin
+    // suministro ya rompe la continuidad, aunque ambas horas se redondeen igual.
+    if(missing>0n&&late>0n)return {...base,minimumUnits:null,gapSeconds:duration(late)};
+    const load=missing>0n?(missing+UNIT-1n)/UNIT:0n;
+    return {...base,minimumUnits:natural(Number(load)),gapSeconds:0,
+      afterArrival:amount(before+load*UNIT),coverageSeconds:duration(now+load*UNIT)};
+  }
+  return {wholeAfter:t=>Number(after(t)/UNIT),roomAfter:t=>Number((limit-after(t))/UNIT),coverage};
+}
+
 // Primer segundo entero en el que se ha alcanzado el umbral. Solo se llama
 // después de comprobar que ese cruce ocurre dentro del tramo.
 function crossing(start, distance, speed) {

@@ -27,8 +27,18 @@ export function start(seed,scope) {
   key(scope.scenarioId);
   check(seed.model===MODEL&&same(seed.scope,scope),'Formato, cuenta o escenario incorrecto');
   const {rules,journalId}=seed;
-  fields(rules,['version','maxAgeSeconds','mode']);
+  fields(rules,['version','maxAgeSeconds','mode','floors']);
   key(rules.version);
+  if(rules.floors!==undefined) {
+    check(Array.isArray(rules.floors),'Mínimos por ciudad incorrectos');
+    const seen=new Set();
+    for(const row of rules.floors) {
+      fields(row,['cityId','units']);
+      check(!seen.has(key(row.cityId)),'Mínimo duplicado');
+      units(row.units);
+      seen.add(row.cityId);
+    }
+  }
   check(['peace','war'].includes(rules.mode)&&units(rules.maxAgeSeconds)>0,'Reglas incompatibles');
   const hash=digest(MODEL,JSON.stringify(seed));
   return {seed,scope,rules,journalId:key(journalId),seq:0,hash,hashes:[hash],entries:[],
