@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.9.2** · [Exportación e importación](docs/comercio.md) · [Balances](src/trade-balance.mjs) · [Reparto](src/trade-plan.mjs) · [Consulta local](bin/trade.mjs) · [Ejemplo](examples/trade.mjs) · [Pruebas](tests/trade.test.mjs)
+
+Cada ciudad protege su consumo y sus proyectos. La isla reúne las ofertas de sus productores y las peticiones pendientes de cada destino. El simulador distingue una carga necesaria hoy del ritmo diario de mantenimiento. Se puede probar sin conexión con `node ikanager/examples/trade.mjs`.
+
 **H1.5.9.1** · [Santuario y producción](docs/santuario.md) · [Contadores](src/shrine.mjs) · [Historial](src/shrine-log.mjs) · [Importar un panel](bin/shrine.mjs) · [Pruebas](tests/shrine.test.mjs)
 
 Las lecturas del santuario acotan la vigencia de la producción por recurso. Una recarga pide comprobar las tasas afectadas. Cada ruta y cada taberna conserva el límite de tiempo aplicable a su ciudad.

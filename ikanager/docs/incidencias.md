@@ -2,6 +2,8 @@
 
 Esta primera versión calcula la próxima salida diaria por ruta y revisa las tabernas de la cuenta. Trabaja sobre la copia local. Tan solo genera diagnósticos. La previsión nunca descuenta mercancía, reserva mercantes ni acredita una entrega.
 
+Para comparar la carga configurada con la demanda del destino, consultar [Exportación e importación](comercio.md). La comparación reutiliza el diagnóstico de la próxima salida.
+
 ## Prueba sin conexión
 
 Desde la raíz, con Node 24, se puede ejecutar el ejemplo con datos ficticios.

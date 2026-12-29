@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {openLedger} from '../src/store.mjs';
+import {resources} from '../src/catalog.mjs';
+import {planSession} from '../src/trade-session.mjs';
+
+const account={worldId:'test',accountId:'user'};
+const profile={account,binding:{host:'test.example',player:'Ejemplo'},
+  cityIds:['1','2'],ageLimitSeconds:86400,productionByCity:{1:['wood','wine'],2:['wood','marble']}};
+const start='2026-02-02T08:00:00Z',after='2026-02-02T08:05:00Z';
+const options={account,islandByCity:{1:'north',2:'south'},horizonMinutes:480,bufferMinutes:0,
+  fleet:{availableShips:2,perShip:200},lanes:[{from:'1',to:'2',open:true,minutes:120}]};
+const schedule=[{originId:'1',destinationId:'2',hour:11,units:2000,resource:'wine',
+  slot:'0',validThrough:'2026-02-03T08:00:00Z'}];
+
+function setup(t,routes=[]) {
+  const temp=mkdtempSync(join(tmpdir(),'trade-'));
+  t.after(()=>rmSync(temp,{recursive:true,force:true}));
+  const file=join(temp,'estado.sqlite');
+  const ledger=openLedger(file);
+  const cityData=[];
+  for(const id of profile.cityIds) {
+    ledger.saveCity({...account,cityId:id,name:'Test '+id});
+    const stocks={},capacity={},production_per_hour={},field_times={wine_consumption_per_hour:start};
+    for(const k of resources) {
+      stocks[k]=k==='wine'?(id==='1'?1000:240):0;
+      capacity[k]=5000;
+      field_times['stocks.'+k]=start;
+      field_times['capacity.'+k]=start;
+      if(profile.productionByCity[id].includes(k)) {
+        production_per_hour[k]=100;
+        field_times['production_per_hour.'+k]=start;
+      }
+    }
+    cityData.push({id,stocks,capacity,production_per_hour,field_times,wine_consumption_per_hour:id==='1'?20:60});
+  }
+  ledger.observations.capture(account,{...account,source:'sample',captureId:'first',recordedAt:start,cities:cityData});
+  if(routes)ledger.incidents.capture(profile,profile.binding,[
+    {kind:'routes',item:{observedAt:start,routes}},{kind:'tavern',item:{observedAt:start,
+      cityId:'1',level:3,selectedPerHour:20}}],start);
+  writeFileSync(join(temp,'perfil.json'),JSON.stringify(profile));
+  writeFileSync(join(temp,'sesion.json'),JSON.stringify({mode:'current'}));
+  const run=(time=start,o=options)=>{
+    const db=new DatabaseSync(file,{readOnly:true});
+    try {return planSession(db,profile,time,o);} finally {db.close();}
+  };
+  t.after(()=>ledger.close());
+  return {ledger,run,file,temp};
+}
+
+test('la sesión calcula la demanda a partir de las lecturas privadas sin modificar la base',t=>{
+  const {run,file}=setup(t);
+  const bytes=readFileSync(file);
+  const r=run();
+  assert.equal(r.balance.balances.length,10);
+  assert.deepEqual(r.balance.reviews,[]);
+  assert.equal(r.plan.voyages[0].cargo.wine,240);
+  assert.equal(r.plan.ships,2);
+  assert.deepEqual(run(),r);
+  assert.deepEqual(readFileSync(file),bytes);
+});
+test('el horario protege el origen y evita duplicar una llegada futura sin abonarla',t=>{
+  const {run}=setup(t,schedule);
+  const r=run();
+  assert.deepEqual(r.warnings,[]);
+  assert.equal(r.balance.imports[0].requested,240);
+  assert.equal(r.balance.islands[0].exports.wine,0);
+  assert.equal(r.routes[0].routeStatus,'shortfall');
+  assert.equal(r.routes[0].maxNowIfReplaced,1000);
+  assert.equal(r.plan.voyages.length,0);
+  assert.deepEqual(r.plan.requests[0].reasons,['existing_route']);
+  assert.equal(r.maintenance.lines[0].perDay,1440);
+  assert.ok(run('2026-02-02T10:01:00Z').warnings.includes('check_route_0'));
+});
+test('sin horario contrastado hay balance y no se sugiere un viaje',t=>{
+  const {run}=setup(t,null);
+  const r=run();
+  assert.ok(r.warnings.includes('refresh_schedule'));
+  assert.equal(r.plan.remaining,240);
+  assert.equal(r.plan.ships,0);
+});
+test('la lectura reciente de capacidad y los compromisos de origen limitan la carga',t=>{
+  const {run}=setup(t);
+  const r=run(start,{...options,policies:{1:{floor:{wine:700},held:{wine:200}}}});
+  assert.equal(r.plan.voyages[0].cargo.wine,100);
+  assert.equal(r.plan.remaining,140);
+});
+test('se rechaza una cuenta, opción, isla o reserva que no corresponde al perfil',t=>{
+  const {run}=setup(t);
+  for(const patch of [{account:{...account,worldId:'otro'}},{islandByCity:{1:'solo'}},
+    {policies:{2:{floor:{wn:40}}}},{policies:{3:{}}},{policies:{2:{held:{wine:-2}}}},
+    {horizonte:30},{islandByCity:{1:'same',2:'same'}}])
+    assert.throws(()=>run(start,{...options,...patch}));
+});
+test('los cambios de sesión posteriores no se filtran hacia un corte anterior',t=>{
+  const {ledger,run}=setup(t);
+  ledger.shipments.ingest(account,[{kind:'session',source:'player',observedAt:after,recordedAt:after,evidenceId:'s'}]);
+  assert.equal(run().plan.ships,2);
+  assert.equal(run(after).plan.ships,0);
+  assert.ok(run(after).balance.reviews.some(x=>x.reason==='check_shipments'));
+  assert.ok(run('2026-02-03T08:00:00Z').balance.reviews.some(x=>x.reason==='refresh_stock'));
+});
+test('un envío sin recepción bloquea el saldo pendiente, una recepción probada se abona una sola vez',t=>{
+  const {ledger,run}=setup(t);
+  const fact=(kind,source,at)=>({kind,source,evidenceId:kind,movementId:'m',originId:'1',destinationId:'2',
+    cargo:{wine:200},observedAt:at,recordedAt:at,at});
+  ledger.shipments.ingest(account,[fact('debit','port',after)]);
+  assert.ok(run(after).balance.reviews.some(x=>x.cityId==='2'&&x.reason==='check_shipments'));
+  const time='2026-02-02T08:10:00Z';
+  ledger.shipments.ingest(account,[fact('receipt','cities',time)]);
+  const result=run(time);
+  assert.equal(result.balance.coverage.find(x=>x.cityId==='2').stock,429);
+  assert.equal(result.balance.imports[0].requested,51);
+  assert.deepEqual(result,run(time));
+});
+test('el efecto del santuario invalida la explotación anterior y deja intacta la demanda ajena',t=>{
+  const {ledger,run}=setup(t);
+  const readings=Object.fromEntries(resources.map(k=>[k,k==='wine'?
+    {worship:1000,timer:'3D',donation:{from:after,through:after}}:{worship:0,timer:'-'}]));
+  ledger.shrine.capture(profile,profile.binding,[{cityId:'1',observedAt:after,level:5,favor:200,readings}],after);
+  const r=run(after);
+  assert.equal(r.plan.ships,0);
+  assert.equal(r.balance.reviews[0].reason,'refresh_after_donation');
+  assert.equal(r.balance.imports[0].cityId,'2');
+  assert.equal(r.maintenance.review,true);
+  assert.equal(run().plan.ships,2);
+});
+test('el terminal lee una copia actual y rechaza el respaldo',t=>{
+  const {temp}=setup(t);
+  const path=fileURLToPath(new URL('../bin/trade.mjs',import.meta.url));
+  const scenario=join(temp,'ejemplo.json');
+  writeFileSync(scenario,JSON.stringify(options));
+  const command=()=>spawnSync(process.execPath,[path,temp,start,scenario],{encoding:'utf8'});
+  const r=command();
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(JSON.parse(r.stdout).plan.remaining,0);
+  writeFileSync(join(temp,'sesion.json'),JSON.stringify({mode:'fallback'}));
+  assert.equal(command().status,1);
+});
