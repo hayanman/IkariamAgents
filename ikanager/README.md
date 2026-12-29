@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H3.2 · Evidencia tras el reinicio** · [Guía](docs/evidencia-tardia.md) · [Interfaz](src/offline-evidence.mjs) · [Ejemplo](examples/offline-evidence.mjs) · [Pruebas](tests/offline-evidence.test.mjs)
+
+¿Basta con ver el barco libre para dar por entregado el vino? Ejecutar `node ikanager/examples/offline-evidence.mjs` desde la raíz con Node 24. El ejemplo compara una recepción acreditada dos veces con una prueba independiente sobre la flota. Ambas parten de la misma copia de consulta.
+
 **H3.1 · Prototipo sin conexión** · [Arquitectura y resultados](docs/prototipo.md) · [Interfaz](src/offline-session.mjs) · [Ejemplo](examples/offline.mjs) · [Pruebas](tests/offline.test.mjs)
 
 El inventario, las reservas y el intento se recuperan juntos. Ejecutar `node ikanager/examples/offline.mjs` desde la raíz con Node 24 para interrumpir un traslado ficticio, reabrirlo en otro proceso y contrastar dos restauraciones de solo lectura.

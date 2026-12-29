@@ -106,6 +106,15 @@ export function change(state,tables,type,request,at) {
     if(type==='attempt')return {result:decideAttempt(state.book,state.receipts,request,at)};
     const comparable=type==='capture'||type==='evidence'?
       {...request,recordedAt:old.recordedAt}:request;
+    if(type==='evidence') {
+      // La identidad es la de la prueba de origen. Otro registro puede
+      // traerla de nuevo, pero no apropiarse de una clave ya guardada.
+      const eventId=key(request.eventId);
+      check(utc(request.fact.observedAt)<=at,'Registro anterior a la observación');
+      if(eventId!==old.request.eventId)
+        check(!state.entries.some(e=>e.request.eventId===eventId),'Clave de evento reutilizada');
+      comparable.eventId=old.request.eventId;
+    }
     check(same(comparable,old.request),'Clave reutilizada con otro contenido');
     return {result:old.result};
   }

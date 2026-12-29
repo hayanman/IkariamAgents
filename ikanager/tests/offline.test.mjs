@@ -288,6 +288,24 @@ test('una búsqueda vacía sigue sin probar un rechazo. La evidencia se conserva
 });
 
 
+test('una misma prueba reenviada por otro registro conserva su primer justificante',async t=>{
+  const {session:s,open,request,at}=prepare(t);
+  await s.tryOnce(request,at(3),()=>{});
+  const fact={kind:'ships_free',source:'fleet',evidenceId:'fleet-1',
+    caseId:request.attemptId,observedAt:at(95)};
+  const event={kind:'evidence',eventId:'first',recordedAt:at(100),fact};
+  const receipt=s.recordEvidence(event);
+  const before=s.exportCut();
+  s.close();
+  const again=open(),other={...event,eventId:'next',recordedAt:at(110)};
+  assert.deepEqual(again.recordEvidence(other),receipt);
+  for(const invalid of [{...other,eventId:request.eventId},{...other,eventId:''},
+    {...other,recordedAt:at(10)},{...other,extra:true},{...other,kind:'attempt'},
+    {...other,fact:{...fact,observedAt:at(99)}}])assert.throws(()=>again.recordEvidence(invalid));
+  assert.deepEqual(again.exportCut(),before);
+  assert.equal(again.review(at(111)).fleet.reservedShips,0);
+});
+
 test('la proyección debe coincidir antes de confirmar y de llamar al simulador',async t=>{
   const {session:s,request,at,file}=prepare(t);
   const old=s.checkpoint();
