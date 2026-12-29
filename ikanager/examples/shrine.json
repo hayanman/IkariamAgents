@@ -1,0 +1,20 @@
+{
+  "scope": {
+    "host": "mundo.example",
+    "player": "Ejemplo"
+  },
+  "settled": true,
+  "activeCityId": "13",
+  "report": {
+    "clock": "03.01.2025 11:05:00 CET",
+    "cityId": "13",
+    "level": 8,
+    "text": "Favor: 800\nVista general\tVenerar\nPan\nBenevolencia: -\n0 / 1000\nDioniso\nBenevolencia: 2D 23h\n1000 / 1000\nTique\nBenevolencia: -\n0 / 1000\nPluto\nBenevolencia: -\nTea\nBenevolencia: -\n0 / 1000\nHefesto\nBenevolencia: -\n0 / 1000",
+    "donations": {
+      "Dioniso": {
+        "from": "2025-01-03T10:00:00Z",
+        "through": "2025-01-03T10:05:00Z"
+      }
+    }
+  }
+}

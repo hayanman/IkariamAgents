@@ -54,6 +54,28 @@ export function productionAt({resource,observedAt,productionPerHour,parts,expire
   return {...audit,status:'scenario',alternative};
 }
 
+// Reproducir el cambio de tasa con los demás componentes congelados.
+// La tasa nueva se usa solo para puntuar la hipótesis, nunca como factor.
+export function contrastProduction(before,after,override={}) {
+  check(typeof before.cityId==='string'&&before.cityId.length>0&&before.cityId===after.cityId&&
+    before.resource===after.resource&&utc(before.observedAt)<utc(after.observedAt),
+    'Serie o instantes incompatibles');
+  number(after.productionPerHour,'nuevo total');
+  const measured=after.parts?.deity;
+  if(measured!=null&&Object.hasOwn(override,'deity'))
+    check(measured===override.deity,'Bono incompatible con la lectura');
+  const changes={...override,...(measured==null?{}:{deity:measured})};
+  check(Object.keys(changes).length,'Falta indicar la hipótesis');
+  const scenario=productionAt(before,after.observedAt,changes);
+  if(scenario.status==='refresh')return scenario;
+  const {alternative}=scenario;
+  const actual=after.productionPerHour;
+  const result={status:alternative.status,from:before.observedAt,through:after.observedAt,
+    actual,observedChange:actual-before.productionPerHour,assumptions:{...override},alternative};
+  if(alternative.status!=='hypothesis')return result;
+  return {...result,roundedError:alternative.estimatedPerHour-actual};
+}
+
 const decimal=s=>{
   const clean=s.replace(/[\s\u2066-\u2069]/g,'');
   check(/^\d+(?:,\d+)?$/.test(clean),'Número de producción no reconocido');

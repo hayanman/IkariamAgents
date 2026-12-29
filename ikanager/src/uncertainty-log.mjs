@@ -4,6 +4,7 @@ import { bounds, calibrate, errorOf, horizon, immediate, POLICY, reviewBy } from
 import { key, seriesKey, transaction } from './observations.mjs';
 import { TEMPORAL_MODEL } from './temporal.mjs';
 import { utc } from './wine.mjs';
+import { shrineJournal, shrineLimit } from './shrine-log.mjs';
 
 const model = TEMPORAL_MODEL + '/' + POLICY;
 const seconds = t => Date.parse(utc(t)) / 1000;
@@ -101,12 +102,13 @@ export function uncertaintyLog(db, readings, shipments) {
     if (latest?.status !== 'observed') return blocked(latest?.status ?? 'no_reading');
     const {observedAt, units} = latest;
     const reading = {...series, ...latest};
-    const nextChangeAt = first(...changes.filter(c => utc(c.recordedAt) <= knownAt && utc(c.at) > knownAt)
+    let nextChangeAt = first(...changes.filter(c => utc(c.recordedAt) <= knownAt && utc(c.at) > knownAt)
       .map(c => c.at));
     // Un supuesto explícito debe ser válido desde la apertura. Si falta, usar
     // solo campos compatibles con ese instante, cada uno con su propia vigencia.
     const expiry = [afterMinutes(observedAt, maxAgeMinutes), options.validUntil];
     const params = {};
+    let productionAt = observedAt;
     for (const [param, path] of [['productionPerHour','production_per_hour.' + series.resource],
       ['consumptionPerHour', series.resource === 'wine' ? 'wine_consumption_per_hour' : null],
       ['capacity','capacity.' + series.resource]]) {
@@ -119,7 +121,17 @@ export function uncertaintyLog(db, readings, shipments) {
         if (fields.some(r => r.observedAt > observedAt &&
           (r.status !== 'observed' || r.units !== firstValue.units))) return blocked('changed_input');
         expiry.push(afterMinutes(fields.at(-1).observedAt, maxAgeMinutes));
+        if (param === 'productionPerHour') productionAt = firstValue.observedAt;
         params[param] = firstValue.units;
+      }
+    }
+    if (params.productionPerHour > 0) {
+      const shrine = shrineJournal(db).outlook(series,knownAt);
+      const limit = shrineLimit(shrine,series.resource,productionAt);
+      if (limit.reason) return blocked(limit.reason);
+      if (limit.until) {
+        nextChangeAt = first(nextChangeAt,limit.until);
+        expiry.push(limit.until);
       }
     }
     const expiresAt = first(...expiry);

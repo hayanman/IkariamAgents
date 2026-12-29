@@ -9,6 +9,7 @@ import {clockUTC} from './visible-material.mjs';
 import {createCollector} from './collector.mjs';
 import {freezeEconomy} from './evaluation.mjs';
 import {detect} from './silent.mjs';
+import {shrineJournal,pendingResources} from './shrine-log.mjs';
 
 const schema=readFileSync(new URL('./watch.sql',import.meta.url),'utf8');
 const enabled=db=>!!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='silent_scans'").get();
@@ -42,6 +43,9 @@ export function watchHistory(db,account,knownAt) {
 export function watchJournal(db,readings,shipments,empire) {
   function prepare(profile,knownAt) {
     const {account,cityIds,productionByCity,ageLimitSeconds,binding}=profile;
+    const shrine=shrineJournal(db).outlook(account,knownAt);
+    const affected=pendingResources(profile,readings,shrine,knownAt);
+    assert(!affected.length,'Renovar santuario y producción de '+affected.join(', '));
     const validFrom=new Date(Date.parse(utc(knownAt))-ageLimitSeconds*1000)
       .toISOString().replace('.000Z','Z');
     const snapshot=empire.read({account,cityIds,productionByCity,knownAt,validFrom});

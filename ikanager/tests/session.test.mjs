@@ -70,6 +70,41 @@ test('una sesión antigua admite rutas y conserva el historial al reabrir la cop
   restored.close();
   assert.equal(save('restaurada').estado,'sin_cambios');
 });
+test('el santuario amplía una copia antigua y permite otra apertura de solo lectura',t=>{
+  const {init,boot,save,db}=fixture(t);
+  init();boot('santuario');
+  const l=openLedger(db('santuario'));
+  const readings=Object.fromEntries(['wine','wood','sulfur','marble','crystal']
+    .map(k=>[k,k==='wine'?{worship:800,timer:'2D 23h'}:{worship:0,timer:'-'}]));
+  l.shrine.capture(profile,profile.binding,[{cityId:'13',level:4,favor:120,readings,observedAt:notice}],notice);
+  l.close();
+  assert.equal(save('santuario').copia,2);
+  const brief=boot('restaurada');
+  assert.equal(brief.revisarSantuario,'2025-01-06T08:05:00Z');
+  const restored=openLedger(db('restaurada'));
+  assert.equal(restored.shrine.outlook(account,notice).resources.wine.worship,800);
+  assert.equal(restored.summary(city('13')).forecasts,1);
+  restored.close();
+  assert.equal(save('restaurada').estado,'sin_cambios');
+});
+test('importar un panel por el terminal respeta el ámbito y el cierre de sesión',t=>{
+  const {init,boot,prepare,work}=fixture(t);
+  init();boot('lectura');
+  const path=fileURLToPath(new URL('../bin/shrine.mjs',import.meta.url));
+  const input=read(fileURLToPath(new URL('../examples/shrine.json',import.meta.url)));
+  const run=patch=>spawnSync(process.execPath,[path,work('lectura')],
+    {input:JSON.stringify({...input,...patch}),encoding:'utf8'});
+  assert.equal(run({settled:false}).status,1);
+  assert.equal(run({activeCityId:'47'}).status,1);
+  assert.equal(run({scope:{...profile.binding,player:'ajeno'}}).status,1);
+  const receipt=JSON.parse(run().stdout);
+  assert.equal(receipt.guardados,1);
+  assert.equal(receipt.revisarSantuario,'2025-01-06T10:00:00Z');
+  assert.deepEqual(receipt.renovarProduccion,['wine']);
+  assert.equal(JSON.parse(run().stdout).repetidos,1);
+  prepare('lectura');
+  assert.equal(run().status,1);
+});
 test('arranque sin índice, índice dañado y alta accidental sobre el existente',t=>{
   const {boot,init,repo,work}=fixture(t);
   assert.equal(boot('x',[],false).causa,'falta_indice');

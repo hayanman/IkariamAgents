@@ -7,6 +7,7 @@ import {watchHistory} from './watch-log.mjs';
 import {assessRoute,validateRoute,nextDeparture,watchTavern,INCIDENT_MODEL} from './incidents.mjs';
 import {empireReader} from './empire.mjs';
 import {productionAt} from './production.mjs';
+import {shrineJournal,shrineLimit} from './shrine-log.mjs';
 import {utc} from './wine.mjs';
 
 const schema=readFileSync(new URL('./incidents.sql',import.meta.url),'utf8');
@@ -89,6 +90,7 @@ export function incidentJournal(db,readings,shipments) {
       const config=latest(account,'routes','all',knownAt);
       const review=reason=>({status:'review',reason});
       if(!config)return review('no_schedule');
+      const shrine=shrineJournal(db).outlook(account,knownAt);
       const report=shipments.review(account,knownAt);
       const pending=watchHistory(db,account,knownAt).pending.some(p=>p.shipments);
       const recent=(at,until)=>Date.parse(until)-Date.parse(at)<=ageLimitSeconds*1000;
@@ -113,6 +115,8 @@ export function incidentJournal(db,readings,shipments) {
           return field.status==='observed'&&field.observedAt===stock.observedAt?field.units:null;
         };
         const productionPerHour=producers.includes(resource)?flow('production_per_hour.'+resource):0;
+        const blessing=producers.includes(resource)?shrineLimit(shrine,resource,stock.observedAt):{};
+        if(blessing.reason)return blocked(blessing.reason);
         const consumptionPerHour=resource==='wine'?flow('wine_consumption_per_hour'):0;
         const limit=read('capacity.'+resource);
         const capacity=limit.status==='observed'&&recent(limit.observedAt,next.at)?limit.units:null;
@@ -120,7 +124,7 @@ export function incidentJournal(db,readings,shipments) {
         const selectedPerHour=tavern&&recent(tavern.observedAt,next.at)?tavern.selectedPerHour:null;
         const breakdown=latest(account,'production',JSON.stringify([cityId,resource]),knownAt);
         const terms=options[slot]??{};
-        const expiry=[...Object.values(breakdown?.expires??{}),terms.rateUntil]
+        const expiry=[...Object.values(breakdown?.expires??{}),terms.rateUntil,blessing.until]
           .filter(t=>t!=null).map(utc).sort()[0];
         if(breakdown&&breakdown.observedAt>=stock.observedAt&&breakdown.productionPerHour!==productionPerHour)
           return blocked('production_changed');
@@ -148,6 +152,7 @@ export function incidentJournal(db,readings,shipments) {
       const book=shipments.review(account,knownAt);
       const unresolved=watchHistory(db,account,knownAt).pending.some(p=>p.shipments);
       const schedule=latest(account,'routes','all',knownAt);
+      const shrine=shrineJournal(db).outlook(account,knownAt);
       return cityIds.map(cityId=>{
         const blocked=reason=>({cityId,status:'review',reason,checkBy:knownAt});
         const producers=productionByCity[cityId];
@@ -160,6 +165,8 @@ export function incidentJournal(db,readings,shipments) {
         if([stock,consumption,...(production?[production]:[])].some(f=>f?.status!=='observed'||
             f.observedAt!==stock.observedAt))return blocked('refresh_wine');
         const observedAt=stock.observedAt;
+        const blessing=production?shrineLimit(shrine,'wine',observedAt):{};
+        if(blessing.reason)return blocked(blessing.reason);
         const events=adjustments(book,{cityId,resource:'wine',observedAt});
         if(unresolved||events.issues.length||events.changes.length)return blocked('check_shipments');
         const setting=latest(account,'tavern',cityId,knownAt);
@@ -168,7 +175,7 @@ export function incidentJournal(db,readings,shipments) {
         if(breakdown&&breakdown.observedAt>=observedAt&&breakdown.productionPerHour!==production?.value)
           return blocked('production_changed');
         const terms=options[cityId]??{};
-        const stops=[...Object.values(breakdown?.expires??{}),terms.rateUntil].filter(x=>x!=null);
+        const stops=[...Object.values(breakdown?.expires??{}),terms.rateUntil,blessing.until].filter(x=>x!=null);
         // Una salida configurada acota el tramo pasivo aunque termine fallando.
         // No se suma una llegada futura en el destino.
         for(const r of schedule?.routes??[]) {

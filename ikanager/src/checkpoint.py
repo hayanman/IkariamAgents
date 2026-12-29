@@ -96,13 +96,15 @@ def catalogue(db):
     return db.execute('SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY name').fetchall()
 
 
-def expected_schema(watch=False, incidents=False):
+def expected_schema(watch=False, incidents=False, shrine=False):
     with closing(sqlite3.connect(':memory:')) as db:
         db.executescript((HERE / 'schema.sql').read_text())
         if watch:
             db.executescript((HERE / 'watch.sql').read_text())
         if incidents:
             db.executescript((HERE / 'incidents.sql').read_text())
+        if shrine:
+            db.executescript((HERE / 'shrine.sql').read_text())
         return catalogue(db)
 
 
@@ -115,7 +117,8 @@ def inspect(path, profile, when):
         # Solo se acepta el esquema original o su ampliación exacta. La base
         # original sigue siendo verificable sin tocar su estructura ni su hash.
         names = {name for _, name, _, _ in catalogue(db)}
-        expected = expected_schema('silent_scans' in names, 'incident_frames' in names)
+        expected = expected_schema('silent_scans' in names, 'incident_frames' in names,
+                                   'shrine_readings' in names)
         require(db.execute('PRAGMA user_version').fetchone() == (0,) and
                 catalogue(db) == expected, 'esquema_incompatible')
         if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or \

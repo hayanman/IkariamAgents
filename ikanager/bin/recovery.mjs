@@ -8,6 +8,7 @@ import {utc} from '../src/wine.mjs';
 import {watchHistory} from '../src/watch-log.mjs';
 import {incidentJournal} from '../src/incident-log.mjs';
 import {observations} from '../src/observations.mjs';
+import {shrineJournal,pendingResources} from '../src/shrine-log.mjs';
 
 const [path,config,when]=process.argv.slice(2);
 const db=new DatabaseSync(path,{readOnly:true});
@@ -40,6 +41,14 @@ try {
   }
   if (brief.estado==='completo' && (pending || conflicts || brief.revisarEnvios)) brief.estado='revisar';
   const incidents=incidentJournal(db,observations(db),shipmentLog(db));
+  const shrine=shrineJournal(db).outlook(profile.account,knownAt);
+  if(shrine) {
+    if(shrine.checkBy)brief.revisarSantuario=shrine.checkBy;
+    const pendingRates=pendingResources(profile,observations(db),shrine,knownAt);
+    if(pendingRates.length)brief.renovarProduccion=pendingRates;
+    if((pendingRates.length||shrine.checkBy&&shrine.checkBy<=knownAt)&&brief.estado==='completo')
+      brief.estado='revisar';
+  }
   const outlook=incidents.forecast(profile,knownAt);
   if(outlook.routes?.length) {
     brief.rutas=outlook.routes.map(r=>[r.slot,r.status,r.at??r.reason]);

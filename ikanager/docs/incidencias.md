@@ -58,6 +58,8 @@ Las opciones son supuestos de un escenario. Cada entrada de rutas se identifica 
 
 ## Cómo tratar las bonificaciones
 
+Desde H1.5.9.1 el [historial del santuario](santuario.md) acota automáticamente la vigencia de cada tasa afectada. La consulta admite un objetivo opcional `shrineAt` para comparar dos hipótesis de pérdida de adoración.
+
 La tasa observada manda. Una segunda vía intenta explicarla. La hipótesis para los casos sin corrupción es la siguiente.
 
 ```text

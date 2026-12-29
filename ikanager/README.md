@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.9.1** · [Santuario y producción](docs/santuario.md) · [Contadores](src/shrine.mjs) · [Historial](src/shrine-log.mjs) · [Importar un panel](bin/shrine.mjs) · [Pruebas](tests/shrine.test.mjs)
+
+Las lecturas del santuario acotan la vigencia de la producción por recurso. Una recarga pide comprobar las tasas afectadas. Cada ruta y cada taberna conserva el límite de tiempo aplicable a su ciudad.
+
 **H1.5.9** · [Rutas y tabernas](docs/incidencias.md) · [Pronóstico](src/incidents.mjs) · [Bonificaciones](src/production.mjs) · [Consulta local](bin/incidents.mjs) · [Ejemplo](examples/incidents.mjs) · [Pruebas](tests/incidents.test.mjs)
 
 La primera versión contrasta la próxima salida diaria con el vino disponible y el servicio de la taberna. Las alertas son de solo lectura. El desglose de producción permite ensayar cambios sin duplicar bonificaciones.
