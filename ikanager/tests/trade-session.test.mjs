@@ -172,3 +172,54 @@ test('el terminal transforma la oferta en solicitudes y recalcula sus prioridade
   assert.equal(execute('war').status,1);
   assert.deepEqual(readFileSync(file),bytes);
 });
+
+const multiScenario={...options,fleet:{availableShips:1,perShip:100},
+  lanes:[{from:'1',to:'2',open:true,outboundSeconds:120}],
+  multiTrip:{ports:{1:{loadPerMinute:100},2:{unloadPerMinute:0}},batchShips:1}};
+test('el terminal reserva y reutiliza un único barco sin escribir en la sesión',t=>{
+  const {temp,file,run}=setup(t);
+  const bytes=readFileSync(file);
+  const scenario=join(temp,'viajes.json');
+  writeFileSync(scenario,JSON.stringify(multiScenario));
+  const path=fileURLToPath(new URL('../bin/trade.mjs',import.meta.url));
+  const command=spawnSync(process.execPath,[path,temp,start,scenario],{encoding:'utf8'});
+  assert.equal(command.status,0,command.stderr);
+  const result=JSON.parse(command.stdout);
+  assert.deepEqual(result,run(start,multiScenario));
+  assert.deepEqual(result.plan.voyages.map(v=>v.seconds.start),[0,180,360]);
+  assert.equal(result.plan.remaining,0);
+  assert.equal(result.plan.voyages[2].load,40);
+  assert.deepEqual(readFileSync(file),bytes);
+});
+test('la ruta vigente retiene mercantes y evita duplicar el abono incluso ante un déficit previsto',t=>{
+  const {run}=setup(t,schedule);
+  const o=structuredClone(multiScenario);
+  o.fleet.availableShips=25;
+  const r=run(start,o);
+  // 20 minutos de carga más dos de ida. No se reserva una vuelta.
+  assert.deepEqual(r.plan.holds,[{slot:'0',from:'1',to:'2',start:7200,end:8520,ships:20}]);
+  assert.deepEqual(r.plan.requests[0].reasons,['existing_route']);
+  assert.equal(r.plan.freeShips,25);
+  assert.equal(r.plan.proposed,0);
+  o.lanes=[];
+  assert.equal(run(start,o).plan.freeShips,5);
+  o.multiTrip.routeBusySeconds={'0':600};
+  assert.equal(run(start,o).plan.freeShips,25);
+  o.multiTrip.routeBusySeconds={'99':600};
+  assert.throws(()=>run(start,o));
+});
+test('sin horario comprobado la simulación multiviaje conserva la necesidad y detiene los despachos',t=>{
+  const {run}=setup(t,null);
+  const r=run(start,multiScenario);
+  assert.deepEqual(r.warnings,['refresh_schedule']);
+  assert.equal(r.plan.remaining,240);
+  assert.equal(r.plan.voyages.length,0);
+});
+test('se rechazan opciones desconocidas y las duraciones de una sola salida en el calendario',t=>{
+  const {run}=setup(t);
+  assert.throws(()=>run(start,{...multiScenario,lanes:options.lanes}));
+  assert.throws(()=>run(start,{...multiScenario,multiTrip:{magic:1}}));
+  assert.throws(()=>run(start,{...multiScenario,fleet:undefined}));
+  const lane=multiScenario.lanes[0];
+  assert.throws(()=>run(start,{...multiScenario,lanes:[{...lane,ownership:'external',returnSeconds:60}]}));
+});

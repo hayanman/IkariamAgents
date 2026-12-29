@@ -6,6 +6,7 @@ import {clockUTC} from './visible-material.mjs';
 import {utc} from './wine.mjs';
 import {key} from './observations.mjs';
 import {add,byId,check,score,units} from './trade-balance.mjs';
+import {MULTI_TRIP,atSecond} from './multi-trip.mjs';
 
 // Autónoma para evaluar en la vista abierta. La capa de captura acredita
 // la cuenta, el enlace de ciudad, la renovación y el estado de la cola.
@@ -103,6 +104,7 @@ function readyAt(row,line,arrivals,plan) {
 }
 
 export function constructionReport(jobs,balance,plan,fleet) {
+  const multi=plan.model===MULTI_TRIP;
   return jobs.map(({id,cityId,dueMinutes,costs,upgrade,priority,resourcePriorities})=>{
     const {status}=plan.projects.find(p=>p.id===id);
     const materials=resources.filter(r=>costs[r]).map(resource=>{
@@ -115,19 +117,24 @@ export function constructionReport(jobs,balance,plan,fleet) {
       const offers=line.requested?balance.exports.filter(e=>e.resource===resource&&e.cityId!==cityId&&e.available)
         .map(e=>({cityId:e.cityId,available:e.available})).sort((a,b)=>b.available-a.available||byId(a.cityId,b.cityId)):[];
       const arrivals=plan.voyages.flatMap(v=>v.lines.filter(l=>l.id===id&&l.resource===resource)
-        .map(l=>({from:v.from,units:l.units,minutes:v.minutes})));
+        .map(l=>({from:v.from,units:l.units,minutes:v.minutes,...(multi?{voyage:v.number,
+          seconds:v.seconds.delivered,deliveredAt:v.timestamps.delivered,priority:l.priority}:{})})));
       const request=plan.requests.find(v=>v.id===id&&v.resource===resource);
       // Cota optimista por material, antes de competir con otros destinos.
       const supplyGapNow=offers.reduce((n,e)=>Math.max(0,n-e.available),line.requested);
+      const readyInMinutes=issues.length?null:readyAt(row,line,arrivals,plan);
       return {...common,stock:row.stock,capacity:row.capacity,usableNow:row.usableNow,
         fromStock:line.fromStock,fromProduction:line.fromProduction,requested:line.requested,
         offers,supplyGapNow,arrivals,remaining:request?.remaining??0,reasons:request?.reasons??[],
-        readyInMinutes:issues.length?null:readyAt(row,line,arrivals,plan)};
+        readyInMinutes,...(multi?{readyInSeconds:readyInMinutes==null?null:
+          arrivals.reduce((t,v)=>Math.max(t,v.seconds),line.localReadyMinutes*60)}:{})};
     });
     const importUnits=materials.every(m=>m.requested!=null)?materials.reduce((s,m)=>add(s,m.requested),0):null;
     const minimumShipLoads=fleet&&importUnits!=null?Math.ceil(importUnits/fleet.perShip):null;
     const readyInMinutes=materials.every(m=>m.readyInMinutes!=null)?
       Math.max(...materials.map(m=>m.readyInMinutes)):null;
-    return {id,cityId,...upgrade,dueMinutes,status,materials,importUnits,minimumShipLoads,readyInMinutes};
+    const timing=multi?{readyAt:readyInMinutes==null?null:
+      atSecond(plan.knownAt,Math.max(...materials.map(m=>m.readyInSeconds)))}:{};
+    return {id,cityId,...upgrade,dueMinutes,status,materials,importUnits,minimumShipLoads,readyInMinutes,...timing};
   });
 }

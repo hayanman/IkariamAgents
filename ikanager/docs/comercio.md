@@ -1,5 +1,7 @@
 # H1.5.9.3 · Exportación e importación
 
+Para reutilizar la flota y simular cambios de prioridad durante el horizonte, consultar el [calendario multiviaje de H1.5.9.4](multiviaje.md). Esta guía describe el balance compartido y el modo de una sola salida.
+
 Una ciudad tiene 240 de vino, consume 60/h y necesita cubrir las próximas ocho horas. Para ese plazo faltan **240**. Para mantener estable su inventario durante un día completo necesitaría **1.440 al día**. Confundir ambas cantidades llenaría depósitos antes de tiempo y ocuparía barcos que pueden servir a otros destinos.
 
 ## Reproducir el ejemplo

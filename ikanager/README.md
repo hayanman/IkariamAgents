@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.9.4** · [Planificador multiviaje](docs/multiviaje.md) · [Simulación](src/multi-trip.mjs) · [Flota y muelles](src/voyage-calendar.mjs) · [Producción y depósitos](src/voyage-supply.mjs) · [Ejemplo](examples/multi-trip.mjs) · [Pruebas](tests/multi-trip.test.mjs)
+
+Entre ciudades propias los mercantes quedan libres al entregar los recursos. Para transportes con otros jugadores se suma el tiempo de regreso. El calendario calcula la primera hora de acopio del plan y reordena las solicitudes pendientes al cambiar la prioridad militar. Para comparar la misma residencia en paz y con un cambio a guerra, ejecutar `node ikanager/examples/multi-trip.mjs`.
+
 **H1.5.9.3** · [Ampliaciones y prioridades](docs/construccion.md) · [Generador](src/construction.mjs) · [Paz y guerra](examples/residence.mjs) · [Pruebas de obra](tests/construction.test.mjs) · [Pruebas de prioridad](tests/trade-priority.test.mjs)
 
 Al seleccionar una ampliación, Ikanager calcula qué puede aportar la ciudad y genera una petición por cada material que falte. La simulación reparte los barcos por prioridad de 100 a 1. Para ver quién recibe la única carga disponible al cambiar de paz a guerra, ejecutar `node ikanager/examples/residence.mjs`.

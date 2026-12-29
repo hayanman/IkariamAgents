@@ -84,4 +84,4 @@ Cada petición conserva su prioridad original (`basePriority`) y la aplicada en 
 | `readyInMinutes` | Primer minuto en que el reparto elegido cubriría el coste completo. Combina la producción necesaria y la última llegada. Queda en `null` si hay carencias, revisión, capacidad sin comprobar o pagos y viajes compartidos que exigen otra simulación. |
 | `duration` | Tiempo de obra tal como se muestra en pantalla. |
 
-La salida `trade.balance.v2` incorpora las prioridades. Hay que regenerar cualquier balance v1 antes de repartir cargas. La simulación contempla una salida conjunta, sin reutilizar mercantes tras su regreso. No crea horarios, obras, reclutamientos ni envíos.
+La salida `trade.balance.v2` incorpora las prioridades. Hay que regenerar cualquier balance v1 antes de repartir cargas. La simulación predeterminada contempla una salida conjunta. Con [el calendario multiviaje de H1.5.9.4](multiviaje.md), la misma consulta reutiliza los barcos al entregar en una ciudad propia y añade `readyAt` en UTC cuando la obra queda cubierta. Ambos modos son de solo lectura.
