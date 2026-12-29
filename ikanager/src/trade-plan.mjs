@@ -1,5 +1,5 @@
 // Una ola hipotética. Los barcos no vuelven a estar libres en este cálculo.
-import {TRADE_MODEL,add,byId,check,compareNeeds,series,units} from './trade-balance.mjs';
+import {TRADE_MODEL,add,byId,check,compareNeeds,comparePriority,series,units} from './trade-balance.mjs';
 import {key} from './observations.mjs';
 
 const route=(a,b)=>JSON.stringify([a,b]);
@@ -24,7 +24,7 @@ export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set()
   }
   const sailing=[...pairs.values()].sort((a,b)=>a.minutes-b.minutes||byId(a.from,b.from)||byId(a.to,b.to));
   for(const request of [...balance.imports].sort(compareNeeds)) {
-    const {id,cityId,kind,resource,dueMinutes,requested}=request;
+    const {id,cityId,kind,resource,dueMinutes,requested,priority,basePriority}=request;
     const destKey=series(cityId,resource),dest=stocks.get(destKey);
     let remaining=requested;
     const reasons=new Set();
@@ -58,7 +58,7 @@ export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set()
       l.ships=ships;
       l.units+=n;
       l.cargo[resource]=add(l.cargo[resource]??0,n);
-      l.lines.push({id,kind,resource,units:n,dueMinutes});
+      l.lines.push({id,kind,resource,units:n,dueMinutes,priority,basePriority});
       left.set(origin,available-n);
       claimed.set(destKey,{units:add(inbound.units,n),minutes});
       remaining-=n;
@@ -69,10 +69,11 @@ export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set()
         if(n===shipRoom)reasons.add('fleet_exhausted');
       }
     }
-    pending.push({id,kind,cityId,resource,requested,proposed:requested-remaining,remaining,
+    pending.push({id,kind,cityId,resource,priority,basePriority,dueMinutes,requested,proposed:requested-remaining,remaining,
       reasons:remaining?[...reasons]:[]});
   }
-  const voyages=sailing.filter(l=>l.units).map(({from,to,minutes,cargo,ships,lines})=>
+  const voyages=sailing.filter(l=>l.units).sort((a,b)=>comparePriority(a.lines[0],b.lines[0]))
+    .map(({from,to,minutes,cargo,ships,lines})=>
     ({from,to,minutes,cargo,ships,lines}));
   const ids=new Set([...balance.allocations.map(r=>r.id),...balance.reviews.flatMap(r=>r.jobs)]);
   const projects=[...ids].sort(byId).map(id=>{
@@ -81,7 +82,7 @@ export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set()
     const status=review?'review':needed.some(r=>r.remaining)?'partial':needed.length?'proposed':'local';
     return {id,status};
   });
-  return {status:'advisory',voyages,ships:sum(voyages.map(v=>v.ships)),freeShips:free,
+  return {status:'advisory',mode:balance.mode,voyages,ships:sum(voyages.map(v=>v.ships)),freeShips:free,
     requests:pending,projects,remaining:sum(pending.map(r=>r.remaining))};
 }
 
@@ -91,11 +92,11 @@ export function dailyWinePlan(balance) {
   const producers=balance.coverage.filter(c=>c.producer&&!c.review)
     .map(c=>({cityId:c.cityId,remaining:c.dailyOutput}));
   const clients=balance.coverage.filter(c=>c.dailyImport>0)
-    .sort((a,b)=>a.serviceMinutes-b.serviceMinutes||byId(a.cityId,b.cityId));
+    .sort((a,b)=>comparePriority(a,b)||a.serviceMinutes-b.serviceMinutes||byId(a.cityId,b.cityId));
   const lines=clients.map(c=>{
     let remaining=c.dailyImport;
     const sources=[];
-    // Atender primero la menor autonomía. Consumir una sola vez el flujo
+    // A igual prioridad, menor autonomía. Consumir una sola vez el flujo
     // de cada productor, dando preferencia al mayor excedente restante.
     for(const donor of producers.sort((a,b)=>b.remaining-a.remaining||byId(a.cityId,b.cityId))) {
       if(!remaining||!donor.remaining||c.review)break;
@@ -104,7 +105,8 @@ export function dailyWinePlan(balance) {
       donor.remaining-=amount;
       remaining-=amount;
     }
-    return {cityId:c.cityId,islandId:c.islandId,requestedNow:c.requested,perDay:c.dailyImport,
+    return {cityId:c.cityId,islandId:c.islandId,priority:c.priority,basePriority:c.basePriority,
+      requestedNow:c.requested,perDay:c.dailyImport,
       sources,remaining};
   });
   return {basis:'constant_rates_replacing_schedule',lines,uncovered:sum(lines.map(l=>l.remaining)),

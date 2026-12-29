@@ -1,9 +1,9 @@
-// H1.5.9.2 · Existencias y necesidades por ciudad. Agrupar por isla al final.
+// H1.5.9.3 · Existencias y necesidades por ciudad. Agrupar por isla al final.
 // Todas las cantidades de carga son enteras. Los minutos se cuentan desde el corte.
 import {resources} from './catalog.mjs';
 import {key} from './observations.mjs';
 
-export const TRADE_MODEL='trade.balance.v1';
+export const TRADE_MODEL='trade.balance.v2';
 export const check=(ok,msg)=>{if(!ok)throw new RangeError(msg);};
 export function units(n) {
   check(Number.isSafeInteger(n)&&n>=0,'Cantidad entera inválida');
@@ -23,8 +23,15 @@ const qty=(rate,minutes,up=false)=>{
 const rate=n=>{qty(n,60);return n;};
 const diff=(a,b)=>Math.max(0,(Math.round(a*1e6)-Math.round(b*1e6))/1e6);
 export const series=(cityId,resource)=>JSON.stringify([cityId,resource]);
-const priority={tavern:0,construction:1,military:2};
-export const compareNeeds=(a,b)=>priority[a.kind]-priority[b.kind]||
+const defaults={tavern:90,construction:60,military:40};
+export function score(kind,basePriority=defaults[kind],mode='peace') {
+  check(Object.hasOwn(defaults,kind)&&['peace','war'].includes(mode),'Modo o motivo desconocido');
+  check(Number.isInteger(basePriority)&&basePriority>=1&&basePriority<=100,'Prioridad entera de 1 a 100');
+  const priority=mode==='peace'?basePriority:kind==='military'?100:Math.min(99,basePriority);
+  return {basePriority,priority};
+}
+export const comparePriority=(a,b)=>b.priority-a.priority||b.basePriority-a.basePriority;
+export const compareNeeds=(a,b)=>comparePriority(a,b)||
   a.dueMinutes-b.dueMinutes||byId(a.cityId,b.cityId)||byId(a.id,b.id)||byId(a.resource,b.resource);
 
 function prepareCities(cities) {
@@ -44,7 +51,7 @@ function prepareCities(cities) {
   return {map,islands};
 }
 
-function projects(jobs,map,horizon) {
+function projects(jobs,map,horizon,mode) {
   const identities=new Set(),bySeries=new Map();
   for(const job of jobs) {
     const {cityId,id,kind,costs,dueMinutes}=job;
@@ -55,16 +62,47 @@ function projects(jobs,map,horizon) {
     check(kind==='construction'||(kind==='military'&&military(c.specialty)),
       'Motivo inválido o ciudad no militarizada');
     check(costs&&Object.getPrototypeOf(costs)===Object.prototype&&Object.keys(costs).length,'Faltan costes');
+    const rank=score(kind,job.priority,mode);
+    const overrides=job.resourcePriorities===undefined?{}:job.resourcePriorities;
+    check(overrides&&Object.getPrototypeOf(overrides)===Object.prototype&&
+      Object.keys(overrides).every(k=>Object.hasOwn(costs,k)),'Prioridad sin coste asociado');
     for(const [resource,n] of Object.entries(costs)) {
       check(resources.includes(resource)&&units(n)>0,'Coste desconocido o vacío');
       check(kind!=='military'||['wood','sulfur'].includes(resource),'Material militar no permitido');
       const k=series(cityId,resource),list=bySeries.get(k)??[];
-      list.push({id,cityId,kind,resource,dueMinutes,gross:n});
+      const priority=Object.hasOwn(overrides,resource)?score(kind,overrides[resource],mode):rank;
+      list.push({id,cityId,kind,resource,dueMinutes,gross:n,...priority});
       bySeries.set(k,list);
     }
   }
   for(const list of bySeries.values())list.sort((a,b)=>a.dueMinutes-b.dueMinutes||compareNeeds(a,b));
   return bySeries;
+}
+
+// La reserva se decide por prioridad. Los pagos siguen ocurriendo por fecha.
+// Para pagar antes hay que dejar el mínimo que las entradas futuras no
+// podrían reponer a tiempo para los compromisos de mayor prioridad.
+function allocateLocal(requests,initial,room,gainAt) {
+  let previous=0;
+  const events=requests.map((request,index)=>{
+    const gain=gainAt(request.dueMinutes),increment=room==null?0:gain-previous;
+    previous=gain;
+    return {...request,index,gain,increment,local:0};
+  });
+  for(const event of [...events].sort(compareNeeds)) {
+    let available=initial;
+    for(let i=0;i<=event.index;i++) {
+      const e=events[i];
+      available=Math.min(initial+(room??0),available+e.increment)-e.local;
+    }
+    let keep=0;
+    for(let i=events.length-1;i>event.index;i--) {
+      const e=events[i];
+      keep=Math.max(0,add(keep,e.local)-e.increment);
+    }
+    event.local=Math.min(event.gross,Math.max(0,available-keep));
+  }
+  return events.map(({local,gain},i)=>({request:requests[i],local,gain}));
 }
 
 function service(c,producer,stock,horizon,minutes) {
@@ -86,14 +124,16 @@ function service(c,producer,stock,horizon,minutes) {
 // Un proyecto gasta en su plazo. Se aparta primero todo el servicio del
 // horizonte. El crecimiento local solo se acredita hasta su límite comprobado.
 // No se cuentan compras futuras, viajes previstos ni importaciones simuladas.
-export function tradeBalance({cities,jobs=[],horizonMinutes=1440,bufferMinutes=60}) {
+export function tradeBalance({cities,jobs=[],horizonMinutes=1440,bufferMinutes=60,mode='peace'}) {
+  check(['peace','war'].includes(mode),'Modo desconocido');
   check(units(horizonMinutes)>0&&horizonMinutes<=1440&&units(bufferMinutes)<=1440,'Horizonte inválido');
   const {map,islands}=prepareCities(cities);
-  const demands=projects(jobs,map,horizonMinutes);
+  const demands=projects(jobs,map,horizonMinutes,mode);
   const exports=[],imports=[],coverage=[],allocations=[],reviews=[],balances=[];
   let dailySupply=0,dailyDemand=0;
   for(const cityId of [...map.keys()].sort(byId)) {
     const c=map.get(cityId),island=islands.get(c.islandId);
+    const tavernRank=score('tavern',c.tavern?.priority,mode);
     for(const resource of resources) {
       const row=c.inventory[resource];
       const producer=resource==='wood'||resource===c.specialty;
@@ -136,29 +176,25 @@ export function tradeBalance({cities,jobs=[],horizonMinutes=1440,bufferMinutes=6
         const dailyOutput=qty(diff(production,consumption),1440);
         const ownRisk=producer?Math.max(0,-initial):0;
         if(ownRisk)alert('producer_reserve');
-        coverage.push({...base,...tavern,requested,dueMinutes,serviceMinutes,ownRisk,dailyOutput});
+        coverage.push({...base,...tavern,...tavernRank,requested,dueMinutes,serviceMinutes,ownRisk,dailyOutput});
         island.dailyWine=add(island.dailyWine,tavern.dailyImport);
         dailySupply=add(dailySupply,dailyOutput);
         dailyDemand=add(dailyDemand,tavern.dailyImport);
-        if(requested)imports.push({...base,id:'tavern/'+cityId,kind:'tavern',dueMinutes,
+        if(requested)imports.push({...base,...tavernRank,id:'tavern/'+cityId,kind:'tavern',dueMinutes,
           requested,requiresReview:!!tavern.review});
       }
       // Presupuesto acumulado. Cada unidad local se asigna a un único fin.
-      let paid=0,credit=0,previousGrowth=0;
-      for(const request of requests) {
-        const gross=request.gross;
-        const growing=qty(diff(production,consumption),Math.min(request.dueMinutes,duration));
-        const gain=Math.min(growing,Math.max(0,growth-consumed));
-        // Una obra libera espacio a partir de su pago. La producción perdida
-        // con el depósito lleno no se recupera al gastar después.
-        const room=capacity==null?0:capacity-stock+paid;
-        credit=Math.min(credit+gain-previousGrowth,room);
-        previousGrowth=gain;
-        if(growing>0&&capacity==null)alert('production_space_unknown');
-        const available=Math.max(0,initial+credit-paid);
+      let paid=0;
+      const gainAt=t=>Math.min(qty(diff(production,consumption),Math.min(t,duration)),Math.max(0,growth-consumed));
+      // La salida pendiente ya compromete recursos, pero todavía no libera hueco.
+      const usable=initial-scheduled;
+      const events=allocateLocal(requests,usable,capacity==null?null:capacity-stock,gainAt);
+      for(const {request,gain,local} of events) {
+        const {gross}=request;
+        if(gain>0&&capacity==null)alert('production_space_unknown');
         const impossible=capacity!=null&&gross>capacity;
         if(impossible)alert('project_exceeds_capacity');
-        const local=Math.min(gross,available);
+        const fromStock=Math.min(local,Math.max(0,usable-paid));
         paid=add(paid,local);
         const requested=gross-local;
         // Despachar ahora libera espacio desde el corte. Si todo se cubre
@@ -166,7 +202,19 @@ export function tradeBalance({cities,jobs=[],horizonMinutes=1440,bufferMinutes=6
         // de truncar los excedentes por capacidad, en todos los plazos.
         const margin=initial+(capacity==null?0:gain)-paid;
         exportLimit=requested?0:Math.min(exportLimit,Math.max(0,margin));
-        allocations.push({...request,islandId:c.islandId,local,requested});
+        // Primer minuto de producción suficiente para la parte local si
+        // no hay otros pagos. El cálculo usa el mismo redondeo que gainAt.
+        let localReady=0;
+        if(local>fromStock&&events.length===1) {
+          let last=request.dueMinutes;
+          while(localReady<last) {
+            const mid=Math.floor((last+localReady)/2);
+            if(usable+gainAt(mid)>=local)last=mid;
+            else localReady=mid+1;
+          }
+        }
+        allocations.push({...request,islandId:c.islandId,local,fromStock,fromProduction:local-fromStock,
+          localReadyMinutes:events.length===1?localReady:null,requested});
         if(requested)imports.push({...request,islandId:c.islandId,requested,
           requiresReview:!!tavern?.review||impossible});
       }
@@ -179,17 +227,18 @@ export function tradeBalance({cities,jobs=[],horizonMinutes=1440,bufferMinutes=6
         island.exports[resource]=add(island.exports[resource],unassigned);
       }
       balances.push({...base,producer,observedAt:row.observedAt??null,stock,upper,capacity,production,validMinutes:valid,
-        localJobs:paid,held,reserve,scheduled,available:unassigned});
+        localJobs:paid,held,reserve,scheduled,available:unassigned,usableNow:Math.max(0,usable)});
     }
   }
   imports.sort(compareNeeds);
+  allocations.sort(compareNeeds);
   for(const r of imports) {
     const island=islands.get(r.islandId);
     island.imports[r.resource]=add(island.imports[r.resource],r.requested);
   }
   const groups=[...islands.values()].sort((a,b)=>byId(a.islandId,b.islandId));
   for(const group of groups)group.cityIds.sort(byId);
-  return {model:TRADE_MODEL,horizonMinutes,bufferMinutes,islands:groups,balances,exports,imports,
+  return {model:TRADE_MODEL,mode,horizonMinutes,bufferMinutes,islands:groups,balances,exports,imports,
     coverage,allocations,reviews,dailyWine:{supply:dailySupply,demand:dailyDemand,
       net:dailySupply-dailyDemand,complete:coverage.length===map.size}};
 }

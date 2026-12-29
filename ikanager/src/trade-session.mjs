@@ -13,6 +13,7 @@ import {bounds} from './uncertainty.mjs';
 import {utc} from './wine.mjs';
 import {add,check,series,tradeBalance,units} from './trade-balance.mjs';
 import {dailyWinePlan,matchTrade,routeScenarios} from './trade-plan.mjs';
+import {constructionJobs,constructionReport} from './construction.mjs';
 
 const ms=t=>Date.parse(utc(t));
 const blocked=reason=>({blocked:reason});
@@ -20,19 +21,20 @@ const only=(o,keys)=>check(o&&Object.getPrototypeOf(o)===Object.prototype&&
   Object.keys(o).every(k=>keys.includes(k)),'Opción desconocida');
 
 function settings(profile,options) {
-  only(options,['account','islandByCity','horizonMinutes','bufferMinutes','policies','jobs','fleet','lanes']);
+  only(options,['account','islandByCity','horizonMinutes','bufferMinutes','policies','jobs','fleet','lanes',
+    'mode','upgrades']);
   check(same(profile.account,options.account),'Cuenta ajena al escenario');
   only(options.islandByCity,profile.cityIds);
   check(profile.cityIds.every(id=>Object.hasOwn(options.islandByCity,id)),'Faltan islas');
   only(options.policies??{},profile.cityIds);
   for(const p of Object.values(options.policies??{})) {
-    only(p,['floor','held','desiredWinePerHour']);
+    only(p,['floor','held','desiredWinePerHour','tavernPriority']);
     for(const table of [p.floor,p.held])if(table!==undefined) {
       only(table,resources);
       for(const value of Object.values(table))units(value);
     }
   }
-  for(const job of options.jobs??[])only(job,['cityId','id','kind','costs','dueMinutes']);
+  for(const job of options.jobs??[])only(job,['cityId','id','kind','costs','dueMinutes','priority','resourcePriorities']);
   for(const lane of options.lanes??[])only(lane,['from','to','minutes','open','limit']);
   if(options.fleet)only(options.fleet,['perShip','availableShips']);
 }
@@ -52,7 +54,9 @@ export function planSession(db,profile,knownAt,options) {
   return transaction(db,()=>{
     const schedule=journal.latest(account,'routes','all',knownAt);
     const book=shipments.review(account,knownAt);
-    const pending=watchHistory(db,account,knownAt).pending.some(p=>p.shipments);
+    const history=watchHistory(db,account,knownAt);
+    const pending=history.pending.some(p=>p.shipments);
+    const upgrades=constructionJobs(profile,knownAt,options.upgrades,history.prior.buildings);
     const shrine=shrineJournal(db).outlook(account,knownAt);
     const warnings=[],outgoing=new Map(),incoming=new Set();
     if(!schedule||!fresh(schedule.observedAt)||book.sessions.some(t=>t>=schedule.observedAt))
@@ -82,7 +86,7 @@ export function planSession(db,profile,knownAt,options) {
       const read=path=>readings.latest(city,path,knownAt);
       const service=journal.latest(account,'tavern',cityId,knownAt);
       const consumption=read('wine_consumption_per_hour');
-      const tavern={actual:consumption.units,desired:policy.desiredWinePerHour,
+      const tavern={actual:consumption.units,desired:policy.desiredWinePerHour,priority:policy.tavernPriority,
         selected:service&&fresh(service.observedAt)?service.selectedPerHour:null};
 
       function material(resource) {
@@ -129,13 +133,15 @@ export function planSession(db,profile,knownAt,options) {
       for(const resource of resources)inventory[resource]=material(resource);
       return {cityId,islandId:options.islandByCity[cityId],specialty,tavern,inventory};
     });
-    const balance=tradeBalance({cities,horizonMinutes:horizon,bufferMinutes:options.bufferMinutes,jobs:options.jobs});
+    const balance=tradeBalance({cities,horizonMinutes:horizon,bufferMinutes:options.bufferMinutes,
+      mode:options.mode,jobs:[...(options.jobs??[]),...upgrades]});
     const routes=routeScenarios(balance,schedule?.routes??[],outlook.routes??[],active);
     // Una entrada programada no cubre la petición. Evitar enviar una segunda
     // carga por error mientras se decide si se mantiene la primera.
     const plan=matchTrade(balance,{lanes:options.lanes,fleet:options.fleet,
       pendingDestinations:incoming,blocked:warnings.length>0});
     check(first===version(),'La base cambió durante la consulta');
-    return {knownAt,warnings,balance,routes,plan,maintenance:dailyWinePlan(balance)};
+    return {knownAt,warnings,balance,routes,plan,maintenance:dailyWinePlan(balance),
+      construction:constructionReport(upgrades,balance,plan,options.fleet)};
   });
 }

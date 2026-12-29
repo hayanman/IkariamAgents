@@ -12,6 +12,7 @@ import {planSession} from '../src/trade-session.mjs';
 
 const account={worldId:'test',accountId:'user'};
 const profile={account,binding:{host:'test.example',player:'Ejemplo'},
+  cityNames:{1:'Test 1',2:'Test 2'},capitalId:'1',
   cityIds:['1','2'],ageLimitSeconds:86400,productionByCity:{1:['wood','wine'],2:['wood','marble']}};
 const start='2026-02-02T08:00:00Z',after='2026-02-02T08:05:00Z';
 const options={account,islandByCity:{1:'north',2:'south'},horizonMinutes:480,bufferMinutes:0,
@@ -142,4 +143,32 @@ test('el terminal lee una copia actual y rechaza el respaldo',t=>{
   assert.equal(JSON.parse(r.stdout).plan.remaining,0);
   writeFileSync(join(temp,'sesion.json'),JSON.stringify({mode:'fallback'}));
   assert.equal(command().status,1);
+});
+
+test('el terminal transforma la oferta en solicitudes y recalcula sus prioridades sin cambiar SQLite',t=>{
+  const {temp,file}=setup(t);
+  const bytes=readFileSync(file);
+  const scenario=join(temp,'obra.json');
+  const path=fileURLToPath(new URL('../bin/trade.mjs',import.meta.url));
+  const building='Residencia del Gobernador';
+  const quote={account,cityId:'2',city:'[1:2] Test 2',building,settled:true,status:'offered',observedAt:start,
+    clock:'02.02.2026 9:00:00 CET',text:'Ampliar Nivel 8 Demoler Necesario para el nivel 9: '+
+      'Madera: 300 Vino: 120 Mármol: 150 Cristal: 50 Azufre: 80 Tiempo de construcción: 2D 10h'};
+  const upgrades=[{id:'rg',cityId:'2',building,target:9,priority:70,dueMinutes:120,quote}];
+  const jobs=[{id:'tropa',cityId:'1',kind:'military',costs:{sulfur:80},dueMinutes:120}];
+  const execute=mode=>{
+    writeFileSync(scenario,JSON.stringify({...options,mode,upgrades,jobs,policies:{2:{tavernPriority:75}}}));
+    return spawnSync(process.execPath,[path,temp,start,scenario],{encoding:'utf8'});
+  };
+  const peace=JSON.parse(execute('peace').stdout);
+  assert.equal(peace.construction[0].importUnits,350);
+  assert.deepEqual(peace.construction[0].materials.map(m=>m.requested),[100,120,0,50,80]);
+  assert.deepEqual(peace.plan.requests.map(r=>r.priority),[75,70,70,70,70,40]);
+  const war=JSON.parse(execute('war').stdout);
+  assert.deepEqual(war.plan.requests.map(r=>r.priority),[100,75,70,70,70,70]);
+  assert.equal(war.plan.requests[0].kind,'military');
+  assert.equal(war.construction[0].readyInMinutes,null);
+  quote.status='paid';
+  assert.equal(execute('war').status,1);
+  assert.deepEqual(readFileSync(file),bytes);
 });

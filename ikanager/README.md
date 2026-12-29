@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.9.3** · [Ampliaciones y prioridades](docs/construccion.md) · [Generador](src/construction.mjs) · [Paz y guerra](examples/residence.mjs) · [Pruebas de obra](tests/construction.test.mjs) · [Pruebas de prioridad](tests/trade-priority.test.mjs)
+
+Al seleccionar una ampliación, Ikanager calcula qué puede aportar la ciudad y genera una petición por cada material que falte. La simulación reparte los barcos por prioridad de 100 a 1. Para ver quién recibe la única carga disponible al cambiar de paz a guerra, ejecutar `node ikanager/examples/residence.mjs`.
+
 **H1.5.9.2** · [Exportación e importación](docs/comercio.md) · [Balances](src/trade-balance.mjs) · [Reparto](src/trade-plan.mjs) · [Consulta local](bin/trade.mjs) · [Ejemplo](examples/trade.mjs) · [Pruebas](tests/trade.test.mjs)
 
 Cada ciudad protege su consumo y sus proyectos. La isla reúne las ofertas de sus productores y las peticiones pendientes de cada destino. El simulador distingue una carga necesaria hoy del ritmo diario de mantenimiento. Se puede probar sin conexión con `node ikanager/examples/trade.mjs`.
