@@ -40,9 +40,7 @@ function batchAt(lane,request,source,size,supply) {
   const validUntil=request.dueMinutes*60;
   const {amount}=fit(limit,n=>{
     const when=supply.readyFor(source,n);
-    const unloading=lane.destination.unloadPerMinute;
-    return when+duration(n,lane.origin.loadPerMinute)+lane.outboundSeconds+
-      (unloading?duration(n,unloading):0)>validUntil;
+    return when+duration(n,lane.origin.loadPerMinute)+lane.outboundSeconds>validUntil;
   });
   return amount?supply.readyFor(source,amount):Infinity;
 }

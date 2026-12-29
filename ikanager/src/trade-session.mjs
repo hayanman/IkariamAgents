@@ -49,17 +49,17 @@ function settings(profile,options) {
 
 // Si la ruta comercial coincide con un trayecto medido entre ciudades
 // propias, su reserva termina al entregar. Sin datos se protege el horizonte.
-function scheduleSeconds(options,route) {
+function routeHold(options,route,start,horizon) {
   const {multiTrip,lanes=[]}=options;
   const {slot,originId,destinationId}=route;
   const observed=multiTrip.routeBusySeconds?.[slot];
-  if(observed!==undefined)return observed;
   const l=lanes.find(l=>l.open&&l.from===originId&&l.to===destinationId);
-  if(!l)return null;
-  const origin=multiTrip.ports?.[originId],destination=multiTrip.ports?.[destinationId];
-  const loading=duration(route.units,positive(origin?.loadPerMinute));
-  const rate=units(destination?.unloadPerMinute);
-  return add(add(loading,positive(l.outboundSeconds)),rate?duration(route.units,rate):0);
+  const rate=multiTrip.ports?.[originId]?.loadPerMinute;
+  const loaded=rate===undefined?null:add(start,duration(route.units,positive(rate)));
+  const end=observed?add(start,observed):l&&loaded!==null?
+    add(loaded,positive(l.outboundSeconds)):horizon*60+1;
+  return {slot,from:originId,to:destinationId,start,end,loadEnd:Math.min(loaded??end,end),
+    ships:Math.ceil(route.units/options.fleet?.perShip)};
 }
 
 // La consulta de incidencias usa su propia transacción. Al abrir el archivo
@@ -102,10 +102,8 @@ export function planSession(db,profile,knownAt,options) {
       incoming.add(series(r.destinationId,r.resource));
       if(multi) {
         const start=(ms(next.at)-now)/1000;
-        const busy=scheduleSeconds(options,r);
         // Incluso si se pronostica un fallo de stock, se protege la ruta.
-        holds.push({slot:r.slot,from:r.originId,to:r.destinationId,start,
-          end:busy?add(start,busy):horizon*60+1,ships:Math.ceil(r.units/options.fleet?.perShip)});
+        holds.push(routeHold(options,r,start,horizon));
       }
     }
     const cities=cityIds.map(cityId=>{

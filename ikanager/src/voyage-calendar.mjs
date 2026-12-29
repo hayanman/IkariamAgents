@@ -27,6 +27,8 @@ export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
   for(const [id,p] of Object.entries(ports)) {
     only(p,['loadPerMinute','unloadPerMinute','busyUntilSeconds']);
     if(p.loadPerMinute!==undefined)positive(p.loadPerMinute);
+    // Los escenarios de H1.5.9.4 podían especificar una tasa de descarga.
+    // Se valida el campo antiguo pero nunca se añade tiempo al llegar.
     if(p.unloadPerMinute!==undefined)units(p.unloadPerMinute);
     const busy=p.busyUntilSeconds===undefined?0:units(p.busyUntilSeconds);
     berths.set(id,{...p,calendar:busy?[{start:0,end:busy}]:[]});
@@ -39,22 +41,22 @@ export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
     check(from!==to&&cities.has(from)&&cities.has(to)&&!pairs.has(pair),'Trayecto inválido o repetido');
     pairs.add(pair);
     check(typeof open==='boolean','Estado de puerto desconocido');
-    const origin=berths.get(from),destination=berths.get(to);
-    check(origin?.loadPerMinute&&destination?.unloadPerMinute!==undefined,'Faltan datos del puerto');
+    const origin=berths.get(from);
+    check(origin?.loadPerMinute,'Falta velocidad de carga del puerto de origen');
     positive(outboundSeconds);
-    return {from,to,open,outboundSeconds,ownership,returnSeconds:returnTime(l),origin,destination,
+    return {from,to,open,outboundSeconds,ownership,returnSeconds:returnTime(l),origin,
       limit:l.limit===undefined?Number.MAX_SAFE_INTEGER:units(l.limit)};
   }).sort((a,b)=>byId(a.from,b.from)||byId(a.to,b.to));
 
   // Otros servicios se descuentan incluso si empiezan después de zarpar.
   for(const h of holds) {
-    only(h,['start','end','ships','from','to','slot']);
+    only(h,['start','end','ships','from','to','slot','loadEnd']);
     check(units(h.start)<units(h.end)&&h.start<=horizon,'Reserva fuera del calendario');
     bookings.push({start:h.start,end:h.end,ships:positive(h.ships)});
-    for(const id of [h.from,h.to])if(id!==undefined) {
-      check(cities.has(id),'Reserva de puerto ajeno');
-      berths.get(id)?.calendar.push({start:h.start,end:h.end});
-    }
+    for(const id of [h.from,h.to])if(id!==undefined)check(cities.has(id),'Reserva de puerto ajeno');
+    const end=h.loadEnd===undefined?h.end:units(h.loadEnd);
+    check(h.start<end&&end<=h.end,'Fin de carga fuera de la reserva');
+    berths.get(h.from)?.calendar.push({start:h.start,end});
   }
   const insert=(p,slot)=>{
     if(slot.end===slot.start)return;
@@ -78,22 +80,13 @@ export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
     const depart=add(start,duration(amount,l.origin.loadPerMinute));
     if(l.origin.calendar.some(s=>overlap(s,{start,end:depart})))return {reason:'origin_busy'};
     const arrive=add(depart,l.outboundSeconds);
-    const unload=l.destination.unloadPerMinute?duration(amount,l.destination.unloadPerMinute):0;
-    let dock=arrive;
-    for(const s of l.destination.calendar) {
-      if(s.end<=dock)continue;
-      if(s.start>=add(dock,unload)&&s.start>dock)break;
-      dock=s.end;
-    }
-    const delivered=add(dock,unload);
-    const released=add(delivered,l.returnSeconds);
+    const released=add(arrive,l.returnSeconds);
     const ships=Math.ceil(amount/size);
     if(ships>free(start,released))return {reason:'fleet_reserved'};
-    return {start,depart,arrive,dock,delivered,released,ships};
+    return {start,depart,arrive,dock:arrive,delivered:arrive,released,ships};
   }
   function book(l,t) {
     insert(l.origin,{start:t.start,end:t.depart});
-    insert(l.destination,{start:t.dock,end:t.delivered});
     bookings.push({start:t.start,end:t.released,ships:t.ships});
   }
   function next(now) {

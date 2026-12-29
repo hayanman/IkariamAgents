@@ -65,22 +65,31 @@ test('con otro jugador un barco completa tres viajes, la última entrega permite
   assert.equal(project.readyInMinutes,15);
   assert.equal(project.materials[0].arrivals[2].seconds,870);
 });
-test('la descarga retiene el barco y el tiempo de regreso puede ser asimétrico o cero',()=>{
+test('un muelle ocupado en destino y las antiguas tasas de descarga no demoran la entrega',()=>{
   const x=fixture();
-  x.options.ports.B.unloadPerMinute=50;
-  x.options.lanes[0]=lane('A','B',120,0);
-  assert.deepEqual(schedule(run(x)),[[0,60,180,300,300,100],[300,360,480,600,600,100],[600,630,750,810,810,50]]);
-  x.options.lanes[0]=lane();
-  assert.equal(run(x).voyages[1].seconds.start,480);
+  const expected=run(x);
+  x.options.ports.B={unloadPerMinute:1,busyUntilSeconds:1800};
+  assert.deepEqual(run(x),expected);
+  delete x.options.ports.B;
+  assert.deepEqual(run(x),expected);
 });
-test('carga y descarga se redondean hacia arriba por separado y el plazo se aplica a la entrega',()=>{
+test('solo la carga se redondea hacia arriba y el plazo se aplica a la llegada',()=>{
   const x=fixture();
   x.options.ports.A.loadPerMinute=101;
-  x.options.ports.B.unloadPerMinute=51;
   x.options.lanes[0].outboundSeconds=57;
   x.data.jobs=[job('c','B',10,'construction',80,1)];
-  assert.deepEqual(schedule(run(x)),[[0,1,58,60,240,1]]);
-  assert.equal(run(x).remaining,9);
+  assert.deepEqual(schedule(run(x)),[[0,3,60,60,240,5]]);
+  assert.equal(run(x).remaining,5);
+});
+test('una ruta reserva el muelle de origen solo durante la carga y nunca el de destino',()=>{
+  const x=fixture();
+  x.options.fleet.availableShips=2;
+  x.options.holds=[{from:'A',to:'B',start:0,loadEnd:60,end:500,ships:1}];
+  const r=run(x);
+  assert.deepEqual(schedule(r)[0],[60,120,240,240,420,100]);
+  assert.equal(r.voyages[1].seconds.start,420);
+  x.options.holds[0].loadEnd=501;
+  assert.throws(()=>run(x));
 });
 test('un último barco puede seguir regresando al final, sin volver a aparecer disponible',()=>{
   const x=fixture();
@@ -97,7 +106,7 @@ test('protege los barcos de una ruta futura incluso antes del inicio de la reser
   assert.deepEqual(schedule(r).slice(0,2),[[0,30,150,150,330,50],[600,660,780,780,960,100]]);
   assert.equal(r.remaining,0);
 });
-test('los dos orígenes cargan en paralelo y se respeta la cola de un único puerto de descarga',()=>{
+test('dos orígenes distintos pueden entregar simultáneamente al mismo destino',()=>{
   const x=fixture();
   x.data.cities[2].inventory.wood={stock:100,capacity:500,perHour:1};
   x.data.cities[0].inventory.wood.stock=100;
@@ -107,7 +116,7 @@ test('los dos orígenes cargan en paralelo y se respeta la cola de un único pue
   x.options.lanes.push(lane('C','B'));
   const r=run(x);
   assert.deepEqual(r.voyages.map(v=>[v.from,v.seconds.start,v.seconds.dock,v.seconds.delivered]),
-    [['A',0,180,300],['C',0,300,420]]);
+    [['A',0,180,180],['C',0,180,180]]);
   assert.equal(r.remaining,50);
   assert.equal(r.minimumGap,50);
   x.options.lanes.reverse();
@@ -216,12 +225,11 @@ test('sin capacidad, con un envío pendiente o una revisión global no se progra
   assert.equal(run(x).proposed,0);
   assert.ok(run(x).requests[0].reasons.includes('review_schedule_or_shipments'));
 });
-test('la caducidad de la lectura del receptor se aplica al fin de la descarga',()=>{
+test('la caducidad de la lectura del receptor se aplica al llegar',()=>{
   const x=fixture();
   x.data.cities[1].inventory.wood.validMinutes=3;
-  x.options.ports.B.unloadPerMinute=100;
   const r=run(x);
-  assert.equal(r.proposed,50);
+  assert.equal(r.proposed,100);
   assert.equal(r.voyages[0].seconds.delivered,180);
 });
 test('las fracciones de producción se conservan y no financian dos veces un proyecto local',()=>{
@@ -259,7 +267,7 @@ test('se conservan el escenario, los saldos y el orden de desempate al repetir l
 test('fallan temprano las rutas, duraciones, reservas y cambios de prioridad ambiguos',()=>{
   for(const patch of [{lanes:[lane(),lane()]},{lanes:[lane('A','A')]},{lanes:[lane('A','X')]},
     {lanes:[lane('A','B',0)]},{lanes:[lane('A','B',60,-1)]},{lanes:[{...lane(),returnSeconds:undefined}]},
-    {ports:{A:{loadPerMinute:100},B:{}}},{ports:{A:{loadPerMinute:0},B:{unloadPerMinute:0}}},
+    {ports:{A:{loadPerMinute:100},B:{unloadPerMinute:-1}}},{ports:{A:{loadPerMinute:0},B:{unloadPerMinute:0}}},
     {modeChanges:[{atSeconds:2,mode:'war'},{atSeconds:2,mode:'peace'}]},{modeChanges:[{atSeconds:4,mode:'other'}]},
     {holds:[{ships:1,start:40,end:39}]},{batchShips:0},{productionStepSeconds:0},
     {fleet:{availableShips:2,perShip:0}},{knownAt:'ayer'}]) {
@@ -270,7 +278,7 @@ test('fallan temprano las rutas, duraciones, reservas y cambios de prioridad amb
 });
 test('barrido independiente de calendarios con dos orígenes, dos destinos, reserva y cambios de prioridad',()=>{
   let checked=0;
-  for(const count of [1,2,4,7])for(const rate of [40,110])for(const unload of [0,80,150])
+  for(const count of [1,2,4,7])for(const rate of [40,110])for(const busy of [0,80,150])
     for(const back of [0,45,165])for(const batchShips of [1,3]) {
       const x=fixture();
       x.data.cities.push(city('D','wine',256,rate));
@@ -278,7 +286,7 @@ test('barrido independiente de calendarios con dos orígenes, dos destinos, rese
       const {options}=x;
       options.fleet.availableShips=count;
       options.ports={A:{loadPerMinute:rate},D:{loadPerMinute:rate*2},
-        B:{unloadPerMinute:unload},C:{unloadPerMinute:unload}};
+        B:{busyUntilSeconds:busy},C:{busyUntilSeconds:busy}};
       options.lanes=['A','D'].flatMap(a=>['B','C'].map(b=>lane(a,b,b==='C'?52:76,back)));
       options.holds=[{start:710,end:920,ships:1}];
       options.batchShips=batchShips;
@@ -294,12 +302,12 @@ test('barrido independiente de calendarios con dos orígenes, dos destinos, rese
         assert.equal(v.ships,Math.ceil(v.load/100));
         assert.equal(depart-start,Math.ceil(v.load*60/options.ports[v.from].loadPerMinute));
         assert.equal(arrive-depart,v.to==='C'?52:76);
-        assert.equal(delivered-dock,unload?Math.ceil(v.load*60/unload):0);
+        assert.equal(arrive,delivered);
+        assert.equal(dock,arrive);
         assert.equal(released-delivered,back);
-        assert.ok(arrive<=dock&&delivered<=1800);
+        assert.ok(delivered<=1800);
         for(let t=start;t<Math.min(1801,released);t++)assert.ok((ships[t]+=v.ships)<=count);
         for(let t=start;t<depart;t++)assert.equal(ports.get(v.from)[t]++,0);
-        for(let t=dock;t<delivered;t++)assert.equal(ports.get(v.to)[t]++,0);
         total+=v.load;
       }
       assert.equal(r.proposed,total);

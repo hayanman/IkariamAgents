@@ -57,7 +57,7 @@ export function voyageSupply(balance) {
       const s=sources.get(series(lane.from,request.resource));
       if(!s)continue;
       const deadline=Math.min(request.dueMinutes,d.validMinutes)*60;
-      const latest=Math.min(s.valid,deadline-lane.outboundSeconds-1-(lane.destination.unloadPerMinute?1:0));
+      const latest=Math.min(s.valid,deadline-lane.outboundSeconds-1);
       if(latest<0)continue;
       const upper=(s.credit+s.rate*BigInt(latest))/scale;
       if(upper>0n)remaining-=Number(min(BigInt(remaining),upper));

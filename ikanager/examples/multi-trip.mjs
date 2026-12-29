@@ -23,7 +23,7 @@ const jobs=[...upgrades,{id:'tropa',cityId:'3',kind:'military',dueMinutes:60,cos
 const balance=tradeBalance({cities,jobs,horizonMinutes:60});
 const fleet={availableShips:1,perShip:100};
 const lanes=['2','3'].map(to=>({from:'1',to,open:true,outboundSeconds:120}));
-const ports={'1':{loadPerMinute:100},'2':{unloadPerMinute:0},'3':{unloadPerMinute:0}};
+const ports={'1':{loadPerMinute:100}};
 for(const modeChanges of [[],[{atSeconds:120,mode:'war'}]]) {
   const plan=multiTripPlan(balance,{knownAt,fleet,lanes,ports,modeChanges});
   const [project]=constructionReport(upgrades,balance,plan,fleet);

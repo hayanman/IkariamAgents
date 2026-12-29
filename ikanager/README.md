@@ -1,5 +1,11 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.1** · [Identidad y ciclo de vida de una operación](docs/operaciones.md) · [Contrato](src/operations.mjs) · [Reparto por viaje](src/operation-intent.mjs) · [Ejemplo](examples/operations.mjs) · [Pruebas](tests/operations.test.mjs)
+
+Si se interrumpe un envío después del intento, su resultado queda pendiente de prueba. El registro distingue los viajes de un turno y detecta si otra propuesta vuelve a pedir las mismas unidades. Ejecutar `node ikanager/examples/operations.mjs` para reproducir una interrupción sin conexión al juego.
+
+**Cierre de H1.5.** La simulación contempla la carga en origen y la entrega al llegar, sin tiempo de descarga. La calibración del favor divino y el cálculo de puntos de acción quedan pendientes.
+
 **H1.5.9.4** · [Planificador multiviaje](docs/multiviaje.md) · [Simulación](src/multi-trip.mjs) · [Flota y muelles](src/voyage-calendar.mjs) · [Producción y depósitos](src/voyage-supply.mjs) · [Ejemplo](examples/multi-trip.mjs) · [Pruebas](tests/multi-trip.test.mjs)
 
 Entre ciudades propias los mercantes quedan libres al entregar los recursos. Para transportes con otros jugadores se suma el tiempo de regreso. El calendario calcula la primera hora de acopio del plan y reordena las solicitudes pendientes al cambiar la prioridad militar. Para comparar la misma residencia en paz y con un cambio a guerra, ejecutar `node ikanager/examples/multi-trip.mjs`.
@@ -187,7 +193,7 @@ A las 10:02 solo se conocía la lectura de 240. A las 10:10 ya se dispone de amb
 
 La verificación local cubre identidad, integridad de las relaciones, reimportación, cambio de nombre, recepción tardía, conflicto de fuentes, vigencia, cálculos, errores de entrada y recuperación desde otro proceso. El adaptador SQLite es una referencia de diseño. Se mantienen pendientes la persistencia gestionada en la nube, la concurrencia entre escritores, la recuperación de copias de seguridad y el ciclo de ejecución de acciones.
 
-Antes de abordar H2 se estudia cómo representar la evolución y la incertidumbre del imperio.
+H1.5 representa la evolución y la incertidumbre del imperio. H2.1 toma sus propuestas como punto de partida.
 
 <a id="h151"></a>
 

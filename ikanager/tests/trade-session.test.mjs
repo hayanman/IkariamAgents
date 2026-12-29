@@ -175,7 +175,7 @@ test('el terminal transforma la oferta en solicitudes y recalcula sus prioridade
 
 const multiScenario={...options,fleet:{availableShips:1,perShip:100},
   lanes:[{from:'1',to:'2',open:true,outboundSeconds:120}],
-  multiTrip:{ports:{1:{loadPerMinute:100},2:{unloadPerMinute:0}},batchShips:1}};
+  multiTrip:{ports:{1:{loadPerMinute:100}},batchShips:1}};
 test('el terminal reserva y reutiliza un único barco sin escribir en la sesión',t=>{
   const {temp,file,run}=setup(t);
   const bytes=readFileSync(file);
@@ -197,7 +197,9 @@ test('la ruta vigente retiene mercantes y evita duplicar el abono incluso ante u
   o.fleet.availableShips=25;
   const r=run(start,o);
   // 20 minutos de carga más dos de ida. No se reserva una vuelta.
-  assert.deepEqual(r.plan.holds,[{slot:'0',from:'1',to:'2',start:7200,end:8520,ships:20}]);
+  assert.deepEqual(r.plan.holds,[{slot:'0',from:'1',to:'2',start:7200,end:8520,loadEnd:8400,ships:20}]);
+  o.multiTrip.ports[2]={unloadPerMinute:1,busyUntilSeconds:8000};
+  assert.deepEqual(run(start,o).plan,r.plan);
   assert.deepEqual(r.plan.requests[0].reasons,['existing_route']);
   assert.equal(r.plan.freeShips,25);
   assert.equal(r.plan.proposed,0);
