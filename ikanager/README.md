@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.3** · [Aula de H2](docs/aprender-h2.md) · [Contrato de intentos](docs/intentos.md) · [Decisión](src/attempts.mjs) · [Diario de ensayo](src/attempt-journal.mjs) · [Ejemplo](examples/attempts.mjs) · [Pruebas](tests/attempts.test.mjs)
+
+Antes de pasar un transporte al simulador se registra su intento en un diario SQLite independiente. Tras un corte, la misma petición recupera el justificante guardado. Para practicar con una reserva, un reinicio y dos pruebas tardías, ejecutar `node ikanager/examples/attempts.mjs` desde la raíz con Node 24.
+
 **H2.2** · [Flota y reservas](docs/reservas.md) · [Mercantes](src/merchant-fleet.mjs) · [Reservas](src/reservations.mjs) · [Saldos](src/reservation-balance.mjs) · [Ejemplo](examples/reservations.mjs) · [Pruebas](tests/reservations.test.mjs)
 
 El calendario ajusta la flota por compras, bonificaciones de conexión y mejoras de carga. Una reserva interna protege existencias, espacio de destino y mercantes. Ejecutar `node ikanager/examples/reservations.mjs` para comprobar cómo cambia la decisión entre paz y guerra y qué ocurre al caducar un bonus.

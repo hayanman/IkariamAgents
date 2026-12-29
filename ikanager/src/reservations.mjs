@@ -58,7 +58,9 @@ export function reservationBook(account,opening) {
     const view={model:RESERVATIONS,...scope,knownAt:at,version,rulesVersion,mode,
       ...project(reading,operations,at),operations,attempts,deliveries};
     for(const op of operations) {
-      Object.assign(op,priority(policies.get(op.operationId),mode));
+      const policy=policies.get(op.operationId);
+      Object.assign(op,priority(policy,mode));
+      if(policy.slot!==undefined)op.slot=policy.slot;
       if(op.reservationId)op.reservation=structuredClone(decisions.get(op.reservationId).result);
       if(op.status==='reserved') {
         const receipt=op.reservation;
