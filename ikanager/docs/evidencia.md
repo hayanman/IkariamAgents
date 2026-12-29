@@ -67,4 +67,4 @@ La respuesta normalizada exige constancia explícita de que la orden se rechazó
 
 Ejecutar `node --test ikanager/tests/transport-evidence.test.mjs`. Las pruebas cubren datos incompletos, claves reutilizadas, reinicios, lecturas antiguas, rutas repetidas y los 120 órdenes de registro de cinco pruebas incompatibles. Cambiar el orden de registro conserva el resultado final cuando se dispone de los mismos hechos y las mismas horas de observación.
 
-El cálculo vuelve a recorrer el historial y agrupa las pruebas por intento y movimiento. Los envíos idénticos pueden producir muchos candidatos. La validación íntegra del diario en cada acceso tiene un coste que se debe medir antes de integrarla en la operación continua. La elección entre copias de distinta antigüedad corresponde a H2.5.
+El cálculo vuelve a recorrer el historial y agrupa las pruebas por intento y movimiento. Los envíos idénticos pueden producir muchos candidatos. La validación íntegra del diario en cada acceso tiene un coste que se debe medir antes de integrarla en la operación continua. [H2.5](recuperacion.md) permite distinguir una copia anterior de otra incompatible con el diario.

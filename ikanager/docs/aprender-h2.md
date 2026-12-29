@@ -92,3 +92,36 @@ Quedan 680 suponiendo que la lectura ya incorpora el débito y que no hay otros 
 </details>
 
 **Práctica.** Ejecuta `node ikanager/examples/attempts.mjs` y observa cuándo cambian los contadores de intentos, llamadas y entregas. Continúa con [identidad](operaciones.md), [reservas](reservas.md) y [el diario de intentos](intentos.md).
+
+## H2.4 · Interpretar una búsqueda vacía
+
+En el primer viaje, una búsqueda sin resultados deja la duda abierta. La reserva de 320 en origen, el espacio de 320 en destino y el mercante siguen protegidos. Una prueba de liberación de ese barco permite reutilizarlo, aunque siga faltando la confirmación de llegada de la madera. Un rechazo explícito sin efectos, vinculado a la orden exacta, permite estudiar una nueva operación tras actualizar los datos.
+
+**Práctica.** En `node ikanager/examples/evidence.mjs`, compara el resultado de la búsqueda, el del rechazo ficticio y el de una salida que contradice ese rechazo. Consulta [qué demuestra cada prueba](evidencia.md).
+
+## H2.5 · La reserva que reaparece al cambiar de sesión
+
+Abres una copia de ayer. Conserva una reserva de 320 y cero intentos. El diario compartido registra dos novedades posteriores, el intento y la búsqueda sin coincidencias. La reserva aún estaría dentro de plazo.
+
+<details>
+<summary>¿Puedes iniciar el transporte desde la copia de ayer?</summary>
+
+La copia se ha quedado atrás. La sesión bloquea el intento y pide sincronizar. Al actualizar, reaparece el justificante. La misma solicitud lo devuelve sin iniciar otro transporte. Hay que identificar el movimiento.
+
+</details>
+
+<details>
+<summary>Dos copias contienen dos entradas cada una. ¿Sirve la de fecha más reciente?</summary>
+
+Comprueba que pertenecen a la misma cuenta y al mismo diario. Compara el contenido con la referencia confirmada. Si los historiales difieren en un punto común, conserva ambas versiones para revisarlas. La fecha de descarga puede cambiar al copiar el archivo.
+
+</details>
+
+<details>
+<summary>Solo queda una copia en otra conversación. ¿Qué puedes comunicar?</summary>
+
+Puedes describir lo conocido al guardar, los compromisos de ese instante y qué evidencia faltaba. Para identificar el último corte publicado hace falta la confirmación independiente del anfitrión. La consulta de la copia es de solo lectura.
+
+</details>
+
+**Práctica.** Ejecuta `node ikanager/examples/recovery.mjs`. Busca las dos entradas pendientes, el bloqueo inicial y el único paso por el simulador. La [guía de recuperación](recuperacion.md) explica por qué sincronizar tampoco renueva los saldos.

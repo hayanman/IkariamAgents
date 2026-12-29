@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.5** · [Recuperación entre sesiones](docs/recuperacion.md) · [Diario](src/attempt-journal.mjs) · [Control de vigencia](src/session-head.mjs) · [Copias](src/session-recovery.mjs) · [Ejemplo](examples/recovery.mjs) · [Pruebas](tests/session-recovery.test.mjs)
+
+Una copia anterior al intento puede mostrar una reserva que ya se ha utilizado. La nueva sesión recupera el justificante del diario compartido y bloquea la repetición. En otra conversación se puede consultar el último corte publicado sin permiso de escritura. Ejecutar `node ikanager/examples/recovery.mjs` desde la raíz con Node 24.
+
 **H2.4** · [Qué acredita cada prueba](docs/evidencia.md) · [Evaluación](src/transport-evidence.mjs) · [Ejemplo](examples/evidence.mjs) · [Pruebas](tests/transport-evidence.test.mjs)
 
 Una búsqueda sin resultados mantiene la reserva. Un rechazo explícito sin efectos permite estudiar otro envío tras renovar las lecturas. Una salida que contradice ese rechazo obliga a revisar el caso. Ejecutar `node ikanager/examples/evidence.mjs` para comparar los tres desenlaces.
