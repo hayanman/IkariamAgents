@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.4** · [Qué acredita cada prueba](docs/evidencia.md) · [Evaluación](src/transport-evidence.mjs) · [Ejemplo](examples/evidence.mjs) · [Pruebas](tests/transport-evidence.test.mjs)
+
+Una búsqueda sin resultados mantiene la reserva. Un rechazo explícito sin efectos permite estudiar otro envío tras renovar las lecturas. Una salida que contradice ese rechazo obliga a revisar el caso. Ejecutar `node ikanager/examples/evidence.mjs` para comparar los tres desenlaces.
+
 **H2.3** · [Aula de H2](docs/aprender-h2.md) · [Contrato de intentos](docs/intentos.md) · [Decisión](src/attempts.mjs) · [Diario de ensayo](src/attempt-journal.mjs) · [Ejemplo](examples/attempts.mjs) · [Pruebas](tests/attempts.test.mjs)
 
 Antes de pasar un transporte al simulador se registra su intento en un diario SQLite independiente. Tras un corte, la misma petición recupera el justificante guardado. Para practicar con una reserva, un reinicio y dos pruebas tardías, ejecutar `node ikanager/examples/attempts.mjs` desde la raíz con Node 24.

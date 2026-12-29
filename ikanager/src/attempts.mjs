@@ -10,6 +10,7 @@ export const ATTEMPTS='attempts.transport.v1';
 // Esta orientación de lectura puede caducar. Solo el diario revalida y
 // registra la decisión que permite pasar una vez al simulador.
 export function nextStep(op) {
+  if(op.blockedBy?.length&&!['expired','cancelled'].includes(op.status))return 'resolve_conflict';
   if(op.attemptId) {
     if(op.status==='delivered')return 'complete';
     return op.nextCheck??'resolve_conflict';

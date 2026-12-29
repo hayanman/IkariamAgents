@@ -55,11 +55,12 @@ El [adaptador](../src/operation-intent.mjs) convierte cada viaje de una primera 
 | `unknown` | Se ha registrado el intento y falta prueba de salida o entrega. | Identificar el movimiento. Si solo se acredita el débito, comprobar la salida. |
 | `sent` | Una prueba vinculada acredita la salida. | Comprobar la recepción. |
 | `delivered` | Hay una recepción atribuible a ese intento. | Mantener cubierto el tramo y evitar otro abono. |
+| `rejected` | Se acredita un rechazo sin efectos vinculado al intento. | Renovar las lecturas para una posible operación distinta. |
 | `review` | Las pruebas son incompatibles o la atribución es ambigua. | Conservar el historial y contrastar las pruebas. |
 
 La protección comienza con el registro del intento, incluso si la aplicación se cierra sin poder anotar la desconexión. A partir de ahí el vencimiento y la cancelación dejan de ser vías para liberar las unidades. Una recepción puede ser el primer hecho observado. Una contradicción posterior obliga a revisar la atribución. Las consultas sobre un instante anterior siguen mostrando lo que se conocía entonces.
 
-La [conciliación de envíos](envios.md) interpreta las pruebas normalizadas. Una referencia aislada carece de manifiesto. El enlace revisado relaciona el intento y el movimiento mediante una justificación. Se contrastan las ciudades, la carga y la cronología. Si dos intentos reclaman un mismo movimiento se revisan ambos. Un resultado sin efectos necesitará prueba positiva de rechazo en H2.4. Hasta definir esa prueba, la ausencia de movimiento conserva la duda.
+La [conciliación de envíos](envios.md) interpreta las pruebas normalizadas. Una referencia aislada carece de manifiesto. El enlace revisado relaciona el intento y el movimiento mediante una justificación. Se contrastan las ciudades, la carga y la cronología. Si dos intentos reclaman un mismo movimiento se revisan ambos. Para acreditar el rechazo sin efectos se exige una [respuesta explícita vinculada al intento](evidencia.md). La ausencia de movimiento conserva la duda.
 
 ## Interfaz local
 
@@ -73,4 +74,4 @@ La [conciliación de envíos](envios.md) interpreta las pruebas normalizadas. Un
 
 Esta especificación ejecutable permite ensayar datos y fallos en memoria. Cada ejemplo se ejecuta en un entorno aislado. No se conectan órdenes al juego ni se escriben saldos o reservas en la cuenta. La comprobación presupone un historial completo, una fuente fiable de identidades y un único escritor.
 
-[H2.2](reservas.md) comprueba saldos y capacidades entre necesidades distintas. [H2.3](intentos.md) guarda el intento en un diario de ensayo y previene llamadas repetidas. H2.4 fijará qué pruebas aceptar. H2.5 cubrirá la recuperación y H2.6 verificará los fallos en conjunto. La persistencia transaccional del prototipo y el banco de aceptación completo corresponden a H3.
+[H2.2](reservas.md) comprueba saldos y capacidades entre necesidades distintas. [H2.3](intentos.md) guarda el intento en un diario de ensayo y previene llamadas repetidas. [H2.4](evidencia.md) distingue qué acredita cada prueba. H2.5 cubrirá la recuperación y H2.6 verificará los fallos en conjunto. La persistencia transaccional del prototipo y el banco de aceptación completo corresponden a H3.

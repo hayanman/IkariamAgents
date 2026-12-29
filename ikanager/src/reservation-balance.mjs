@@ -51,7 +51,7 @@ export function project(s,operations,at) {
   let reservedShips=0;
   const commitments=[];
   for(const op of operations) {
-    if(!op.attemptId&&op.status!=='reserved')continue;
+    if(op.status==='rejected'||(!op.attemptId&&op.status!=='reserved'))continue;
     const {operationId,intent}=op;
     const reflected=op.departureConfirmed&&s.busyOperations?.includes(operationId);
     const ships=op.protectShips&&!reflected?intent.ships:0;
@@ -95,16 +95,18 @@ export function project(s,operations,at) {
 // a restar su propia carga ni sus barcos.
 export function impediment(view,op,existing=false) {
   const {fleet,balances}=view;
+  if(op.blockedBy.length)return 'prior_attempt_disputed';
   if(op.rulesVersion!==view.rulesVersion)return 'rules_changed';
-  if(!fleet.fresh)return 'refresh_fleet';
+  const renewed=t=>!op.replanAfter||t>op.replanAfter;
+  if(!fleet.fresh||!renewed(fleet.observedAt))return 'refresh_fleet';
   const load=Object.values(op.cargo).reduce(add,0);
   if(op.intent.ships!==Math.ceil(load/fleet.perShip))return 'replan_load';
   if(existing?fleet.deficit:op.intent.ships>fleet.availableShips)return 'fleet_short';
   for(const [resource,n] of Object.entries(op.cargo)) {
     const get=city=>balances.find(b=>b.cityId===city&&b.resource===resource);
     const source=get(op.intent.originId),target=get(op.intent.destinationId);
-    if(!source?.fresh)return 'refresh_stock';
-    if(!target?.fresh||target.space==null)return 'refresh_space';
+    if(!source?.fresh||!renewed(source.observedAt))return 'refresh_stock';
+    if(!target?.fresh||target.space==null||!renewed(target.observedAt))return 'refresh_space';
     if(existing?source.stockDeficit:n>source.available)return 'stock_short';
     if(existing?target.spaceDeficit:n>target.space)return 'space_short';
   }
