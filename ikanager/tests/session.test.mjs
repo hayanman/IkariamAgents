@@ -52,6 +52,24 @@ function fixture(t) {
   return {work,repo,db,current,cli,boot,save,prepare,add,init};
 }
 
+test('una sesión antigua admite rutas y conserva el historial al reabrir la copia',t=>{
+  const {init,boot,save,db}=fixture(t);
+  init();boot('nueva');
+  const l=openLedger(db('nueva'));
+  const item={observedAt:notice,routes:[{originId:'13',destinationId:'47',resource:'wine',
+    units:300,hour:8,slot:'0',validThrough:'2025-01-05T00:00:00Z'}]};
+  l.incidents.capture(profile,profile.binding,[{kind:'routes',item}],notice);
+  l.close();
+  assert.equal(save('nueva').copia,2);
+  const b=boot('restaurada');
+  assert.equal(b.copia,2);
+  assert.equal(b.rutas[0][1],'review');
+  const restored=openLedger(db('restaurada'));
+  assert.deepEqual(restored.incidents.latest(account,'routes','all',notice),item);
+  assert.equal(restored.summary(city('13')).forecasts,1);
+  restored.close();
+  assert.equal(save('restaurada').estado,'sin_cambios');
+});
 test('arranque sin índice, índice dañado y alta accidental sobre el existente',t=>{
   const {boot,init,repo,work}=fixture(t);
   assert.equal(boot('x',[],false).causa,'falta_indice');

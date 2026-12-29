@@ -6,6 +6,8 @@ import {shipmentLog} from '../src/shipment-log.mjs';
 import {createCollector} from '../src/collector.mjs';
 import {utc} from '../src/wine.mjs';
 import {watchHistory} from '../src/watch-log.mjs';
+import {incidentJournal} from '../src/incident-log.mjs';
+import {observations} from '../src/observations.mjs';
 
 const [path,config,when]=process.argv.slice(2);
 const db=new DatabaseSync(path,{readOnly:true});
@@ -37,5 +39,18 @@ try {
     delete brief.aperturas;
   }
   if (brief.estado==='completo' && (pending || conflicts || brief.revisarEnvios)) brief.estado='revisar';
+  const incidents=incidentJournal(db,observations(db),shipmentLog(db));
+  const outlook=incidents.forecast(profile,knownAt);
+  if(outlook.routes?.length) {
+    brief.rutas=outlook.routes.map(r=>[r.slot,r.status,r.at??r.reason]);
+    if(outlook.routes.some(r=>r.status!=='covered')&&brief.estado==='completo')brief.estado='revisar';
+  }
+  if(db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='incident_frames'").get()) {
+    const alerts=incidents.taverns(profile,knownAt).filter(r=>r.status!=='monitor');
+    if(alerts.length) {
+      brief.tabernasPorRevisar=alerts.length;
+      if(brief.estado==='completo')brief.estado='revisar';
+    }
+  }
   process.stdout.write(JSON.stringify(brief)+'\n');
 } finally { db.close(); }

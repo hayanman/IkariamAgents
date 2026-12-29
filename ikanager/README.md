@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H1.5.9** · [Rutas y tabernas](docs/incidencias.md) · [Pronóstico](src/incidents.mjs) · [Bonificaciones](src/production.mjs) · [Consulta local](bin/incidents.mjs) · [Ejemplo](examples/incidents.mjs) · [Pruebas](tests/incidents.test.mjs)
+
+La primera versión contrasta la próxima salida diaria con el vino disponible y el servicio de la taberna. Las alertas son de solo lectura. El desglose de producción permite ensayar cambios sin duplicar bonificaciones.
+
 **H1.5.8** · [Prueba ciega y convención tm](docs/prueba-ciega.md) · [Avisos manuales](bin/manual.mjs) · [Fases de la flota](src/fleet.mjs)
 
 `tm` significa turno manual. En una prueba ciega, guardar el diagnóstico antes de registrar el aviso. La marca por sí sola no acredita un envío ni una obra.
