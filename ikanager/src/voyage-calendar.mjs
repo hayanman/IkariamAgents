@@ -1,6 +1,7 @@
 // Calendarios de la flota común y de los muelles. Intervalos [inicio, fin).
 import {add,byId,check,units} from './trade-balance.mjs';
 import {key} from './observations.mjs';
+import {fleetTimeline} from './merchant-fleet.mjs';
 
 export const only=(o,keys)=>check(o&&Object.getPrototypeOf(o)===Object.prototype&&
   Object.keys(o).every(k=>keys.includes(k)),'Campo desconocido en el calendario');
@@ -18,10 +19,8 @@ function returnTime({ownership='own',returnSeconds}) {
   return 0;
 }
 
-export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
-  only(fleet,['availableShips','perShip']);
-  const size=positive(fleet.perShip),total=units(fleet.availableShips);
-  units(total*size);
+export function sailingCalendar({cities,fleet,knownAt,lanes,ports,holds=[],horizon}) {
+  const timeline=fleetTimeline(fleet,knownAt);
   only(ports,[...cities]);
   const berths=new Map(),bookings=[],pairs=new Set();
   for(const [id,p] of Object.entries(ports)) {
@@ -69,19 +68,29 @@ export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
     for(const p of berths.values())while(p.calendar[0]?.end<=t)p.calendar.shift();
   }
   const busy=t=>sum(bookings.filter(b=>b.start<=t&&t<b.end).map(b=>b.ships));
-  // Hasta la liberación puede disminuir la disponibilidad cuando empieza
-  // una reserva. Los demás viajes ya comprometidos solo pueden terminar.
+  // Solo el comienzo de otra reserva o un cambio en el contingente
+  // pueden reducir el margen. La liberación en el extremo final ya cuenta.
+  const margin=t=>timeline.at(t).availableShips-busy(t);
+  // Las rutas preexistentes mantienen su demanda aunque el contingente ya
+  // no alcance. Exponer el déficit, sin conceder una salida parcial ficticia.
+  const conflicts=[];
+  if(timeline.dynamic) {
+    const starts=new Set([...holds.map(h=>h.start),...timeline.steps.map(s=>s.atSeconds)]);
+    for(const t of [...starts].sort((a,b)=>a-b))if(t<=horizon&&margin(t)<0)
+      conflicts.push({atSeconds:t,missingShips:-margin(t)});
+  }
   function free(start,end) {
-    let peak=busy(start);
-    for(const h of holds)if(start<h.start&&h.start<end)peak=Math.max(peak,busy(h.start));
-    return Math.max(0,total-peak);
+    let spare=margin(start);
+    for(const h of holds)if(start<h.start&&h.start<end)spare=Math.min(spare,margin(h.start));
+    for(const {atSeconds:t} of timeline.steps)if(start<t&&t<end)spare=Math.min(spare,margin(t));
+    return Math.max(0,spare);
   }
   function time(l,start,amount) {
     const depart=add(start,duration(amount,l.origin.loadPerMinute));
     if(l.origin.calendar.some(s=>overlap(s,{start,end:depart})))return {reason:'origin_busy'};
     const arrive=add(depart,l.outboundSeconds);
     const released=add(arrive,l.returnSeconds);
-    const ships=Math.ceil(amount/size);
+    const ships=Math.ceil(amount/timeline.at(start).perShip);
     if(ships>free(start,released))return {reason:'fleet_reserved'};
     return {start,depart,arrive,dock:arrive,delivered:arrive,released,ships};
   }
@@ -91,10 +100,11 @@ export function sailingCalendar({cities,fleet,lanes,ports,holds=[],horizon}) {
   }
   function next(now) {
     let next=horizon;
+    for(const s of timeline.steps)if(s.atSeconds>now){next=Math.min(next,s.atSeconds);break;}
     for(const b of bookings)if(b.end>now)next=Math.min(next,b.end);
     for(const p of berths.values())for(const s of p.calendar)
       if(s.end>now){next=Math.min(next,s.end);break;}
     return next;
   }
-  return {routes,time,book,next,advance,size,total,freeNow:t=>free(t,t+1)};
+  return {routes,time,book,next,advance,timeline,conflicts,busy,freeNow:t=>free(t,t+1)};
 }

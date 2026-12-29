@@ -1,20 +1,21 @@
 // Una ola hipotética. Los barcos no vuelven a estar libres en este cálculo.
 import {TRADE_MODEL,add,byId,check,compareNeeds,comparePriority,series,units} from './trade-balance.mjs';
 import {key} from './observations.mjs';
+import {fleetTimeline} from './merchant-fleet.mjs';
 
 const route=(a,b)=>JSON.stringify([a,b]);
 const sum=items=>items.reduce((s,n)=>add(s,n),0);
 const required=(n,size)=>Math.ceil(n/size);
 
-export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set(),blocked=false}={}) {
+export function matchTrade(balance,{lanes=[],fleet,knownAt,pendingDestinations=new Set(),blocked=false}={}) {
   check(balance.model===TRADE_MODEL,'Versión de balance incompatible');
   const cities=new Set(balance.islands.flatMap(i=>i.cityIds));
   const stocks=new Map(balance.balances.map(b=>[series(b.cityId,b.resource),b]));
   const left=new Map(balance.exports.map(x=>[series(x.cityId,x.resource),x.available]));
   const pairs=new Map(),claimed=new Map(),pending=[];
-  const size=fleet?units(fleet.perShip):null;
-  if(fleet)check(size>0,'Capacidad de barco nula');
-  let free=fleet?units(fleet.availableShips):null;
+  const timeline=fleet?fleetTimeline(fleet,knownAt):null;
+  const size=timeline?.current.perShip;
+  let free=timeline?.current.availableShips??null;
   for(const l of lanes) {
     const {from,to,minutes}=l,k=route(from,to);
     check(cities.has(key(from))&&cities.has(key(to))&&from!==to&&!pairs.has(k),'Trayecto inválido o repetido');
@@ -83,6 +84,7 @@ export function matchTrade(balance,{lanes=[],fleet,pendingDestinations=new Set()
     return {id,status};
   });
   return {status:'advisory',mode:balance.mode,voyages,ships:sum(voyages.map(v=>v.ships)),freeShips:free,
+    ...(timeline?.dynamic?{fleet:{observedAt:fleet.observedAt,current:timeline.current,steps:[]}}:{}),
     requests:pending,projects,remaining:sum(pending.map(r=>r.remaining))};
 }
 

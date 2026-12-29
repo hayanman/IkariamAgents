@@ -54,7 +54,7 @@ La [consulta de sesión](../src/trade-session.mjs) abre SQLite en modo de solo l
 
 | Parámetro | Significado |
 |---|---|
-| `fleet` | Mercantes disponibles al corte y capacidad unitaria. No incluir regresos inciertos ni descontar dos veces los compromisos que se modelan aparte. |
+| `fleet` | [Lectura de mercantes y cambios durante el horizonte](reservas.md) o pareja fija para reproducir un escenario antiguo. Excluir regresos inciertos y contar una sola vez cada compromiso. |
 | `lanes` | Una entrada por dirección, con ida positiva y acceso comprobado. Entre ciudades propias se omite la vuelta o se indica cero. `limit` limita las unidades por expedición. |
 | `ports` | Velocidad conjunta de carga por minuto en cada origen. Solo hace falta declarar los puertos que cargan. `busyUntilSeconds` reserva un muelle de carga al inicio. Se admite el antiguo campo `unloadPerMinute` sin aplicarlo. |
 | `modeChanges` | Instantes distintos dentro del horizonte en segundos desde el corte. Se puede alternar entre `peace` y `war`. |

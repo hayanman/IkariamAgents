@@ -18,7 +18,7 @@ Estudio de acceso y demostración reproducible · 28 de diciembre de 2026
 
 Una conexión de red puede transportar muchas peticiones. Un informe puede cargar varias respuestas y una respuesta incluir datos de varias vistas. Ni el número de clics ni el de filas permiten calcular el tráfico. Para decidir sobre una entrega importa, además, el instante al que corresponde cada cantidad.
 
-Hay tres alcances distintos. Con N ciudades, el inventario mínimo de existencias tiene **5 × N** celdas. El perfil económico de este ejemplo tiene **8 × N** al añadir dos tasas de producción y un consumo de vino por ciudad. Los [180 tipos del catálogo](variables.md) también abarcan movimientos, flota, edificios, investigación y otros dominios. Varias magnitudes son cálculos propios del gestor. El perfil económico no acredita el resto del imperio.
+Hay tres alcances distintos. Con N ciudades, el inventario mínimo de existencias tiene **5 × N** celdas. El perfil económico de este ejemplo tiene **8 × N** al añadir dos tasas de producción y un consumo de vino por ciudad. Los [184 tipos del catálogo](variables.md) también abarcan movimientos, flota, edificios, investigación y otros dominios. Varias magnitudes son cálculos propios del gestor. El perfil económico no acredita el resto del imperio.
 
 ## 2. Qué hace IkaEasy
 

@@ -225,3 +225,24 @@ test('se rechazan opciones desconocidas y las duraciones de una sola salida en e
   const lane=multiScenario.lanes[0];
   assert.throws(()=>run(start,{...multiScenario,lanes:[{...lane,ownership:'external',returnSeconds:60}]}));
 });
+
+test('una ruta utiliza la mejora al inicio de su carga y la cabecera se valida en cada corte',t=>{
+  const {run}=setup(t,schedule);
+  const fleet={observedAt:start,free:10,total:12,upgradeLevel:0,changes:[
+    {at:'2026-02-02T10:00:00Z',upgradeLevel:10}]};
+  const r=run(start,{...multiScenario,fleet});
+  assert.equal(r.plan.holds[0].ships,3);
+  assert.equal(r.plan.fleet.current.perShip,500);
+  assert.equal(run(start,{...options,fleet}).plan.fleet.current.availableShips,10);
+  assert.throws(()=>run(start,{...options,fleet:{...fleet,observedAt:'2026-02-01T08:00:00Z'}}),/lectura/);
+});
+
+test('señala el déficit de mercantes si vence el bonus mientras está en curso una ruta programada',t=>{
+  const {run}=setup(t,schedule);
+  const fleet={observedAt:start,purchasedShips:3,bonusShips:1,busyShips:0,upgradeLevel:0,
+    bonusUntil:'2026-02-02T10:01:00Z'};
+  const r=run(start,{...multiScenario,fleet});
+  assert.equal(r.plan.holds[0].ships,4);
+  assert.deepEqual(r.plan.fleet.conflicts,[{atSeconds:7260,missingShips:1}]);
+  assert.equal(r.plan.freeShips,3);
+});

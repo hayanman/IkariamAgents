@@ -73,4 +73,4 @@ La [conciliación de envíos](envios.md) interpreta las pruebas normalizadas. Un
 
 Esta especificación ejecutable permite ensayar datos y fallos en memoria. Cada ejemplo se ejecuta en un entorno aislado. No se conectan órdenes al juego ni se escriben saldos o reservas en la cuenta. La comprobación presupone un historial completo, una fuente fiable de identidades y un único escritor.
 
-H2.2 definirá el control de saldos y capacidades entre necesidades distintas. H2.3 definirá la persistencia del intento antes de una acción externa y la prevención de reintentos. H2.4 fijará qué pruebas aceptar. H2.5 cubrirá la recuperación y H2.6 verificará los fallos en conjunto. La persistencia transaccional del prototipo y el banco de aceptación completo corresponden a H3.
+[H2.2](reservas.md) comprueba saldos y capacidades entre necesidades distintas. H2.3 definirá la persistencia del intento antes de una acción externa y la prevención de reintentos. H2.4 fijará qué pruebas aceptar. H2.5 cubrirá la recuperación y H2.6 verificará los fallos en conjunto. La persistencia transaccional del prototipo y el banco de aceptación completo corresponden a H3.

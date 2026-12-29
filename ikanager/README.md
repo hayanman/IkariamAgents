@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.2** · [Flota y reservas](docs/reservas.md) · [Mercantes](src/merchant-fleet.mjs) · [Reservas](src/reservations.mjs) · [Saldos](src/reservation-balance.mjs) · [Ejemplo](examples/reservations.mjs) · [Pruebas](tests/reservations.test.mjs)
+
+El calendario ajusta la flota por compras, bonificaciones de conexión y mejoras de carga. Una reserva interna protege existencias, espacio de destino y mercantes. Ejecutar `node ikanager/examples/reservations.mjs` para comprobar cómo cambia la decisión entre paz y guerra y qué ocurre al caducar un bonus.
+
 **H2.1** · [Identidad y ciclo de vida de una operación](docs/operaciones.md) · [Contrato](src/operations.mjs) · [Reparto por viaje](src/operation-intent.mjs) · [Ejemplo](examples/operations.mjs) · [Pruebas](tests/operations.test.mjs)
 
 Si se interrumpe un envío después del intento, su resultado queda pendiente de prueba. El registro distingue los viajes de un turno y detecta si otra propuesta vuelve a pedir las mismas unidades. Ejecutar `node ikanager/examples/operations.mjs` para reproducir una interrupción sin conexión al juego.

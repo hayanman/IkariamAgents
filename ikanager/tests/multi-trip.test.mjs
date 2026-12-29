@@ -317,3 +317,64 @@ test('barrido independiente de calendarios con dos orígenes, dos destinos, rese
     }
   assert.equal(checked,144);
 });
+
+function variableFleet() {
+  const x=fixture();
+  x.options.lanes=[lane('A','B',120,0)];
+  x.options.ports.A.loadPerMinute=600;
+  x.data.cities[0]=city('A','wine',4000,1);
+  x.data.jobs=[job('obra','B',1800)];
+  x.options.fleet={observedAt:knownAt,purchasedShips:1,bonusShips:1,busyShips:0,upgradeLevel:0};
+  return x;
+}
+test('el calendario conserva lo cargado y aplica el cambio de capacidad al siguiente viaje',()=>{
+  const x=variableFleet();
+  x.options.fleet.bonusUntil='2026-02-03T00:00:00Z';
+  x.options.fleet.changes=[{at:'2026-02-03T00:00:05Z',upgradeLevel:5}];
+  const r=run(x);
+  assert.deepEqual(r.voyages.map(v=>[v.seconds.start,v.load,v.perShip,v.ships]),
+    [[0,500,500,1],[170,600,600,1],[350,600,600,1],[530,100,600,1]]);
+  assert.equal(r.proposed,1800);
+  assert.equal(r.peakShips,1);
+  assert.equal(r.freeShips,1);
+  assert.equal(constructionReport(x.data.jobs,tradeBalance(x.data),r,x.options.fleet)[0].minimumShipLoads,3);
+});
+test('una compra despierta el plan sin esperar al próximo muestreo de producción',()=>{
+  const x=variableFleet();
+  Object.assign(x.options.fleet,{purchasedShips:0,bonusShips:0,changes:[
+    {at:'2026-02-03T00:00:07Z',purchasedShips:2,upgradeLevel:1}]});
+  const r=run(x);
+  assert.deepEqual([r.voyages[0].seconds.start,r.voyages[0].load,r.voyages[0].ships],[67,1040,2]);
+});
+test('un vencimiento justo al entregar es compatible, con vuelta debe cubrir también el regreso',()=>{
+  const x=variableFleet();
+  x.options.fleet.bonusUntil='2026-02-03T00:02:40Z';
+  assert.equal(run(x).voyages[0].load,1000);
+  x.options.lanes=[lane('A','B',120,1)];
+  assert.equal(run(x).voyages[0].load,990);
+});
+
+test('comprobación por segundo de vencimientos, mejoras, compras, reservas y vuelta',()=>{
+  const instant=s=>new Date(Date.parse(knownAt)+1000*s).toISOString().replace('.000Z','Z');
+  for(const end of [40,110,220,650])for(const upgrade of [30,110,200])for(const back of [0,90]) {
+    const x=variableFleet();
+    x.options.lanes=[lane('A','B',120,back)];
+    x.options.holds=[{start:260,end:445,ships:1}];
+    x.options.fleet.bonusUntil=instant(end);
+    x.options.fleet.changes=[{at:instant(upgrade),upgradeLevel:3},{at:instant(300),purchasedShips:2}];
+    const plan=run(x);
+    for(const v of plan.voyages) {
+      const expected=v.seconds.start<upgrade?500:560;
+      assert.equal(v.perShip,expected);
+      assert.equal(v.ships,Math.ceil(v.load/expected));
+      assert.equal(v.seconds.released,v.seconds.delivered+back);
+    }
+    for(let second=0;second<1800;second++) {
+      const total=1+Number(second<end)+Number(second>=300);
+      const used=plan.voyages.reduce((n,v)=>n+
+        (v.seconds.start<=second&&second<v.seconds.released?v.ships:0),Number(second>=260&&second<445));
+      assert.ok(used<=total);
+    }
+    assert.equal(plan.proposed+plan.remaining,1800);
+  }
+});

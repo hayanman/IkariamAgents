@@ -13,7 +13,7 @@ const run = arg => execFileSync(process.execPath, [cli, arg], {encoding: 'utf8'}
 const sample = describe('resource.stock');
 
 test('el catálogo cubre las áreas y comportamientos declarados', () => {
-  assert.equal(validateCatalog(catalog), 180);
+  assert.equal(validateCatalog(catalog), 184);
   assert.equal(new Set(catalog.map(x => x.domain)).size, 14);
   assert.deepEqual(new Set(catalog.map(x => x.regime)), new Set(Object.keys(regimes)));
   for (const row of catalog) {
@@ -109,6 +109,10 @@ test('una hora anunciada jamás sirve como prueba de recepción o de regreso', (
   }
   assert.ok(describe('fleet.free').keys.includes('shipClass'));
   assert.equal(describe('fleet.available').regime, 'derived');
+  assert.equal(describe('fleet.purchased').regime,'event');
+  assert.equal(describe('fleet.loginBonus').regime,'event');
+  assert.equal(describe('fleet.bonusUntil').regime,'deadline');
+  assert.equal(describe('fleet.upgradeLevel').regime,'setting');
 });
 
 test('una desviación puede tener un aviso, respaldo manual, un intento pendiente o causa desconocida', () => {

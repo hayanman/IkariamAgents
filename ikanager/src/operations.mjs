@@ -73,6 +73,7 @@ function describe(op,now,byCase,byMovement) {
     blockDuplicate:!['expired','cancelled'].includes(status),
     protectCargo:open&&!m?.debit,protectShips:open&&!c?.shipsFree,
     debitConfirmed:!!m?.debit,departureConfirmed:!!m?.departure,receiptConfirmed:!!m?.receipt,
+    debitBy:m?.debit?.by??null,departureBy:m?.departure?.by??null,receiptBy:m?.receipt?.by??null,
     shipsFreeObserved:!!c?.shipsFree,caseStatus:c?.status??null,
     history:[plan,reserve,attempt,cancel].filter(Boolean).map(e=>e.eventId),
     evidence:[...(c?.evidence??[]),...[m?.debit,m?.departure,m?.receipt,m?.ships_free].flatMap(f=>f?.evidence??[])]};

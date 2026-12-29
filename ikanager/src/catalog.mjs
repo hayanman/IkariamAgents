@@ -145,6 +145,10 @@ group(money, 'Árbol de investigación', ['technology'], [
 
 const logistics = 'Flota y transporte';
 group(logistics, 'Resumen de flota mercante', ['shipClass'], [
+  ['fleet.purchased', 'Mercantes comprados', 'barcos', 'event', 'Compra o corrección confirmada'],
+  ['fleet.loginBonus', 'Mercantes del bonus de conexión', 'barcos', 'event', 'Nueva lectura o vencimiento'],
+  ['fleet.bonusUntil', 'Fin conocido del bonus de conexión', 'instante', 'deadline', 'Vencimiento o renovación'],
+  ['fleet.upgradeLevel', 'Mejoras de carga por mercante', 'nivel', 'setting', 'Mejora o corrección confirmada'],
   ['fleet.total', 'Flota de la clase', 'barcos', 'event', 'Alta, baja o caducidad'],
   ['fleet.free', 'Barcos libres mostrados', 'barcos', 'event', 'Carga, expedición o regreso'],
   ['fleet.away', 'Estacionados fuera', 'barcos', 'event', 'Despliegue o retorno'],

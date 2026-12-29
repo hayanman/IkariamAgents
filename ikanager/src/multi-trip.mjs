@@ -124,8 +124,9 @@ export function multiTripPlan(balance,{knownAt,fleet,lanes=[],ports={},modeChang
   check(positive(productionStepSeconds)<=86400,'Intervalo de producción inválido');
   const switches=changes(modeChanges,horizon);
   const cities=new Set(balance.islands.flatMap(i=>i.cityIds));
-  const calendar=sailingCalendar({cities,fleet,lanes,ports,holds,horizon});
-  calendar.batch=units(Math.min(positive(batchShips),calendar.total)*calendar.size);
+  const calendar=sailingCalendar({cities,fleet,knownAt,lanes,ports,holds,horizon});
+  const {timeline}=calendar;
+  positive(batchShips);
   const supply=voyageSupply(balance);
   const needs=balance.imports.map(r=>{
     const issues=new Set();
@@ -140,6 +141,9 @@ export function multiTripPlan(balance,{knownAt,fleet,lanes=[],ports={},modeChang
   let now=0,index=0,mode=balance.mode,peakShips=0;
   while(now<horizon) {
     calendar.advance(now);
+    const {availableShips,perShip}=timeline.at(now);
+    calendar.size=perShip;
+    calendar.batch=units(Math.min(batchShips,availableShips)*perShip);
     while(index<switches.length&&switches[index].atSeconds<=now) {
       mode=switches[index++].mode;
       for(const r of needs)if(r.remaining)Object.assign(r,score(r.kind,r.basePriority,mode));
@@ -172,8 +176,9 @@ export function multiTripPlan(balance,{knownAt,fleet,lanes=[],ports={},modeChang
     const timestamps=Object.fromEntries(Object.entries({start,depart,arrive,dock,delivered,released})
       .map(([k,t])=>[k,atSecond(knownAt,t)]));
     voyages.push({number:voyages.length+1,mode,from,to,ownership:lane.ownership,ships,load,cargo,lines,
+      ...(timeline.dynamic?{perShip,availableAtStart:free}:{}),
       minutes:Math.ceil(delivered/60),seconds:{start,depart,arrive,dock,delivered,released},timestamps});
-    peakShips=Math.max(peakShips,calendar.total-calendar.freeNow(now));
+    peakShips=Math.max(peakShips,calendar.busy(now));
   }
   const requests=needs.sort(compareNeeds).map(r=>{
     const {id,cityId,kind,resource,dueMinutes,priority,basePriority,initialPriority,requested,remaining}=r;
@@ -184,6 +189,8 @@ export function multiTripPlan(balance,{knownAt,fleet,lanes=[],ports={},modeChang
   });
   const remaining=sum(requests.map(r=>r.remaining)),shipLoads=sum(voyages.map(v=>v.ships));
   return {model:MULTI_TRIP,status:'advisory',knownAt,horizonAt:atSecond(knownAt,horizon),
+    ...(timeline.dynamic?{fleet:{observedAt:fleet.observedAt,current:timeline.current,
+      steps:timeline.steps.filter(s=>s.atSeconds<=horizon),conflicts:calendar.conflicts}}:{}),
     mode:balance.mode,modeChanges:switches,holds,batchShips,productionStepSeconds,voyages,requests,
     projects:summaries(balance,requests),remaining,minimumGap:sum(requests.map(r=>r.minimumGap)),
     proposed:sum(requests.map(r=>r.proposed)),

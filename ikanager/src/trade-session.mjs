@@ -16,6 +16,7 @@ import {dailyWinePlan,matchTrade,routeScenarios} from './trade-plan.mjs';
 import {constructionJobs,constructionReport} from './construction.mjs';
 import {multiTripPlan} from './multi-trip.mjs';
 import {duration,positive} from './voyage-calendar.mjs';
+import {fleetTimeline} from './merchant-fleet.mjs';
 
 const ms=t=>Date.parse(utc(t));
 const blocked=reason=>({blocked:reason});
@@ -44,12 +45,11 @@ function settings(profile,options) {
     if(options.multiTrip.routeBusySeconds!==undefined)
       for(const value of Object.values(options.multiTrip.routeBusySeconds))check(units(value)>0,'Reserva inválida');
   } else for(const lane of options.lanes??[])only(lane,['from','to','minutes','open','limit']);
-  if(options.fleet)only(options.fleet,['perShip','availableShips']);
 }
 
 // Si la ruta comercial coincide con un trayecto medido entre ciudades
 // propias, su reserva termina al entregar. Sin datos se protege el horizonte.
-function routeHold(options,route,start,horizon) {
+function routeHold(options,route,start,horizon,timeline) {
   const {multiTrip,lanes=[]}=options;
   const {slot,originId,destinationId}=route;
   const observed=multiTrip.routeBusySeconds?.[slot];
@@ -59,7 +59,7 @@ function routeHold(options,route,start,horizon) {
   const end=observed?add(start,observed):l&&loaded!==null?
     add(loaded,positive(l.outboundSeconds)):horizon*60+1;
   return {slot,from:originId,to:destinationId,start,end,loadEnd:Math.min(loaded??end,end),
-    ships:Math.ceil(route.units/options.fleet?.perShip)};
+    ships:Math.ceil(route.units/timeline.at(start).perShip)};
 }
 
 // La consulta de incidencias usa su propia transacción. Al abrir el archivo
@@ -69,11 +69,14 @@ export function planSession(db,profile,knownAt,options) {
   const now=ms(knownAt),horizon=options.horizonMinutes??1440;
   const maxAge=Math.min(86400,units(profile.ageLimitSeconds))*1000;
   const fresh=t=>ms(t)<=now&&now-ms(t)<maxAge;
+  const timeline=options.fleet?fleetTimeline(options.fleet,knownAt):null;
+  if(timeline?.dynamic)check(fresh(options.fleet.observedAt),'Actualizar la lectura de mercantes');
+  check(!options.multiTrip||timeline,'Falta flota para el calendario');
   const {account,cityIds}=profile;
   const readings=observations(db),shipments=shipmentLog(db);
   const journal=incidentJournal(db,readings,shipments);
   const version=()=>db.prepare('PRAGMA data_version').get().data_version;
-  const first=version(),outlook=journal.forecast(profile,knownAt);
+  const first=version(),outlook=journal.forecast(profile,knownAt,{},timeline);
   return transaction(db,()=>{
     const schedule=journal.latest(account,'routes','all',knownAt);
     const book=shipments.review(account,knownAt);
@@ -103,7 +106,7 @@ export function planSession(db,profile,knownAt,options) {
       if(multi) {
         const start=(ms(next.at)-now)/1000;
         // Incluso si se pronostica un fallo de stock, se protege la ruta.
-        holds.push(routeHold(options,r,start,horizon));
+        holds.push(routeHold(options,r,start,horizon,timeline));
       }
     }
     const cities=cityIds.map(cityId=>{
@@ -168,8 +171,8 @@ export function planSession(db,profile,knownAt,options) {
     const routes=routeScenarios(balance,schedule?.routes??[],outlook.routes??[],active);
     // Una entrada programada no cubre la petición. Evitar enviar una segunda
     // carga por error mientras se decide si se mantiene la primera.
-    const shared={lanes:options.lanes,fleet:options.fleet,pendingDestinations:incoming,blocked:warnings.length>0};
-    const plan=multi?multiTripPlan(balance,{...shared,knownAt,holds,ports:multi.ports,
+    const shared={knownAt,lanes:options.lanes,fleet:options.fleet,pendingDestinations:incoming,blocked:warnings.length>0};
+    const plan=multi?multiTripPlan(balance,{...shared,holds,ports:multi.ports,
       modeChanges:multi.modeChanges,batchShips:multi.batchShips,
       productionStepSeconds:multi.productionStepSeconds}):matchTrade(balance,shared);
     check(first===version(),'La base cambió durante la consulta');

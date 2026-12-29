@@ -130,7 +130,10 @@ export function constructionReport(jobs,balance,plan,fleet) {
           arrivals.reduce((t,v)=>Math.max(t,v.seconds),line.localReadyMinutes*60)}:{})};
     });
     const importUnits=materials.every(m=>m.requested!=null)?materials.reduce((s,m)=>add(s,m.requested),0):null;
-    const minimumShipLoads=fleet&&importUnits!=null?Math.ceil(importUnits/fleet.perShip):null;
+    // Cota optimista por barco hasta el vencimiento, incluso si hay mejoras.
+    const size=plan.fleet?plan.fleet.steps.reduce((best,s)=>s.atSeconds<dueMinutes*60?
+      Math.max(best,s.perShip):best,plan.fleet.current.perShip):fleet?.perShip;
+    const minimumShipLoads=size&&importUnits!=null?Math.ceil(importUnits/size):null;
     const readyInMinutes=materials.every(m=>m.readyInMinutes!=null)?
       Math.max(...materials.map(m=>m.readyInMinutes)):null;
     const timing=multi?{readyAt:readyInMinutes==null?null:

@@ -2,7 +2,7 @@
 
 Generado desde [el catálogo](../src/catalog.mjs) con [este programa](../examples/catalog.mjs). La [guía del subhito](../README.md#h151) explica cómo leerlo y probarlo.
 
-Hay **180 definiciones en 14 áreas**. Cada fila describe un tipo. El saldo de cinco materiales en dos ciudades ocupa diez valores de un solo tipo.
+Hay **184 definiciones en 14 áreas**. Cada fila describe un tipo. El saldo de cinco materiales en dos ciudades ocupa diez valores de un solo tipo.
 
 Todas las claves incluyen mundo y cuenta. Se indican solo las dimensiones adicionales. Las fuentes y los motivos de revisión son propuestas para validar. Una definición tampoco garantiza que exista una lectura para la versión o el mundo actuales.
 
@@ -11,11 +11,11 @@ Todas las claves incluyen mundo y cuenta. Se indican solo las dimensiones adicio
 | Clase | Tipos | Tratamiento previsto |
 |---|---:|---|
 | `identity` | 8 | Identidad · conservar la clave y comprobar el contexto al cambiar de entidad. |
-| `setting` | 33 | Configuración · conservar el valor y su versión hasta que haya indicios de cambio. |
-| `event` | 69 | Cambio por evento · actualizar con evidencia de la transición y conservar el hecho anterior. |
+| `setting` | 34 | Configuración · conservar el valor y su versión hasta que haya indicios de cambio. |
+| `event` | 71 | Cambio por evento · actualizar con evidencia de la transición y conservar el hecho anterior. |
 | `rate` | 12 | Tasa · aplicable solo mientras se mantengan las condiciones del tramo. |
 | `balance` | 5 | Acumulación · estimar por tramos con tasas, límites y eventos pertinentes. |
-| `deadline` | 19 | Plazo · anticipar cuándo revisar. El vencimiento por sí solo no prueba el resultado. |
+| `deadline` | 20 | Plazo · anticipar cuándo revisar. El vencimiento por sí solo no prueba el resultado. |
 | `external` | 28 | Externa · conservar la última lectura con su hora. Usar escenarios para el futuro. |
 | `derived` | 6 | Derivada · recalcular desde las entradas disponibles, heredando sus dudas. |
 
@@ -27,7 +27,7 @@ Todas las claves incluyen mundo y cuenta. Se indican solo las dimensiones adicio
 - [Producción y almacenes](#area-4) · 11
 - [Población y cultura](#area-5) · 11
 - [Tesoro y ciencia](#area-6) · 15
-- [Flota y transporte](#area-7) · 21
+- [Flota y transporte](#area-7) · 25
 - [Comercio y mercado](#area-8) · 8
 - [Ejército y armada](#area-9) · 19
 - [Diplomacia y espionaje](#area-10) · 15
@@ -163,6 +163,10 @@ Todas las claves incluyen mundo y cuenta. Se indican solo las dimensiones adicio
 
 | Variable y unidad | Clase | Clave adicional | Fuente prevista | Cuándo revisar |
 |---|---|---|---|---|
+| **Mercantes comprados** · `fleet.purchased` · barcos | event | shipClass | Resumen de flota mercante | Compra o corrección confirmada |
+| **Mercantes del bonus de conexión** · `fleet.loginBonus` · barcos | event | shipClass | Resumen de flota mercante | Nueva lectura o vencimiento |
+| **Fin conocido del bonus de conexión** · `fleet.bonusUntil` · instante | deadline | shipClass | Resumen de flota mercante | Vencimiento o renovación |
+| **Mejoras de carga por mercante** · `fleet.upgradeLevel` · nivel | setting | shipClass | Resumen de flota mercante | Mejora o corrección confirmada |
 | **Flota de la clase** · `fleet.total` · barcos | event | shipClass | Resumen de flota mercante | Alta, baja o caducidad |
 | **Barcos libres mostrados** · `fleet.free` · barcos | event | shipClass | Resumen de flota mercante | Carga, expedición o regreso |
 | **Estacionados fuera** · `fleet.away` · barcos | event | shipClass | Resumen de flota mercante | Despliegue o retorno |

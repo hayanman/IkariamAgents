@@ -83,7 +83,7 @@ export function incidentJournal(db,readings,shipments) {
       .get(...who(account),key(kind),key(subject),utc(knownAt));
     return row?JSON.parse(row.payload):null;
   }
-  function forecast(profile,knownAt,options={}) {
+  function forecast(profile,knownAt,options={},timeline) {
     utc(knownAt);
     return transaction(db,()=>{
       const {account,ageLimitSeconds}=profile;
@@ -124,6 +124,11 @@ export function incidentJournal(db,readings,shipments) {
         const selectedPerHour=tavern&&recent(tavern.observedAt,next.at)?tavern.selectedPerHour:null;
         const breakdown=latest(account,'production',JSON.stringify([cityId,resource]),knownAt);
         const terms=options[slot]??{};
+        const conditions={...terms.conditions};
+        if(timeline) {
+          const {availableShips,perShip}=timeline.at((Date.parse(next.at)-Date.parse(knownAt))/1000);
+          Object.assign(conditions,{availableShips,perShip});
+        }
         const expiry=[...Object.values(breakdown?.expires??{}),terms.rateUntil,blessing.until]
           .filter(t=>t!=null).map(utc).sort()[0];
         if(breakdown&&breakdown.observedAt>=stock.observedAt&&breakdown.productionPerHour!==productionPerHour)
@@ -132,7 +137,7 @@ export function incidentJournal(db,readings,shipments) {
           capacity,selectedPerHour,changes:ledger.changes,maxAgeMinutes:Math.floor(ageLimitSeconds/60),
           rateUntil:expiry,desiredPerHour:terms.desiredPerHour,protectHours:terms.protectHours,
           bufferHours:terms.bufferHours,leadMinutes:terms.leadMinutes,minimum:terms.minimum,
-          committed:terms.committed,conditions:terms.conditions,policy:terms.policy});
+          committed:terms.committed,conditions,policy:terms.policy});
         // Un mismo saldo o una misma flota no se ofrecen a dos salidas.
         if(config.routes.length>1&&result.status==='covered') {
           result.status='review';result.checkBy=knownAt;result.reasons.push('shared_fleet');
