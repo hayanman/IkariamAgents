@@ -30,7 +30,7 @@ const paths = [...resources.flatMap(r => ['stocks.', 'production_per_hour.', 'ca
 const time = value => utc(typeof value === 'string' ? value.replace(/\.000Z$/, 'Z') : value);
 const isRate = p => p.endsWith('_per_hour') || p.startsWith('production_per_hour.');
 
-export function observations(db, record) {
+export function observations(db, record, writeBatch = fn => transaction(db, fn, true)) {
   const write = db.prepare(`INSERT INTO resource_fields
     (world_id,account_id,city_id,path,source,capture_id,observed_at,recorded_at,value)
     VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
@@ -98,17 +98,17 @@ export function observations(db, record) {
     return {inserted, duplicates, skipped};
   }
   function capture(account, page, controls = null) {
-    return transaction(db, () => applyCapture(account,page,controls), true);
+    return writeBatch(() => applyCapture(account,page,controls));
   }
   // La validación y la lectura del navegador terminan antes de abrir el lote.
   // Si la última revisión colisiona, se revierten también las anteriores.
   function captureBatch(account, entries, finish = null) {
-    return transaction(db, () => {
+    return writeBatch(() => {
       const results=entries.map(({page,controls})=>applyCapture(account,page,controls ?? {}));
       // Solo para escritura síncrona del diagnóstico en la misma base.
       if(finish && finish()!==undefined) throw new Error('Finalización de lote inválida');
       return results;
-    }, true);
+    });
   }
 
   // Dos fuentes simultáneas que discrepan generan un único instante en conflicto.

@@ -2,7 +2,7 @@ import { adjustments, brief, normalize, reconcile, scopeOf } from './shipment-ev
 import { simulateStock } from './temporal.mjs';
 import { utc } from './wine.mjs';
 
-export function shipmentLog(db, latest) {
+export function shipmentLog(db, latest, writeBatch) {
   const put = db.prepare(`INSERT INTO shipment_evidence
     (world_id, account_id, source, evidence_id, recorded_at, payload)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(world_id, account_id, source, evidence_id) DO NOTHING`);
@@ -28,7 +28,8 @@ export function shipmentLog(db, latest) {
   function ingest(account, inputs) {
     const {worldId, accountId} = scopeOf(account);
     if (!Array.isArray(inputs) || !inputs.length) throw new TypeError('Lote de evidencias vacío');
-    return transact('BEGIN IMMEDIATE', () => {
+    const write = writeBatch ?? (fn => transact('BEGIN IMMEDIATE', fn));
+    return write(() => {
       let inserted = 0;
       for (const input of inputs) {
         const {source, evidenceId, ...body} = normalize(input);

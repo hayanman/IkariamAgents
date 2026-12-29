@@ -22,20 +22,8 @@ function identity({ worldId, accountId, cityId }) {
   return [worldId, accountId, cityId].map(text);
 }
 
-export function openLedger(path) {
-  const db = new DatabaseSync(path);
-  let shipments, readings, uncertainty, empire;
-  try {
-    db.exec(schema);
-    shipments = shipmentLog(db, latest);
-    readings = observations(db, record);
-    uncertainty = uncertaintyLog(db, readings, shipments);
-    empire = empireReader(db);
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-
+// Permite que el anfitrión de H3 decida cuándo abrir y confirmar la transacción.
+export function inventoryTables(db) {
   function saveCity(city) {
     db.prepare(`INSERT INTO cities VALUES (?, ?, ?, ?)
       ON CONFLICT(world_id, account_id, city_id) DO UPDATE SET name = excluded.name`)
@@ -74,6 +62,24 @@ export function openLedger(path) {
       return { status: 'conflict', readingIds: rows.map(row => row.reading_id) };
     }
     return { status: 'observed', reading: rows[0] };
+  }
+
+  return {saveCity, record, latest};
+}
+
+export function openLedger(path) {
+  const db = new DatabaseSync(path);
+  const {saveCity, record, latest} = inventoryTables(db);
+  let shipments, readings, uncertainty, empire;
+  try {
+    db.exec(schema);
+    shipments = shipmentLog(db, latest);
+    readings = observations(db, record);
+    uncertainty = uncertaintyLog(db, readings, shipments);
+    empire = empireReader(db);
+  } catch (error) {
+    db.close();
+    throw error;
   }
 
   function forecast(city, scenario) {

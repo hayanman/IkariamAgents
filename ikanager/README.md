@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H3.1 · Prototipo sin conexión** · [Arquitectura y resultados](docs/prototipo.md) · [Interfaz](src/offline-session.mjs) · [Ejemplo](examples/offline.mjs) · [Pruebas](tests/offline.test.mjs)
+
+El inventario, las reservas y el intento se recuperan juntos. Ejecutar `node ikanager/examples/offline.mjs` desde la raíz con Node 24 para interrumpir un traslado ficticio, reabrirlo en otro proceso y contrastar dos restauraciones de solo lectura.
+
 **H2.6 · Cierre de H2** · [Prueba de estrés y resultados](docs/limites.md) · [Aula](docs/aprender-h2.md) · [Ensayo](examples/limits.mjs) · [Pruebas](tests/limits.test.mjs)
 
 Con ocho procesos, una copia anterior al intento, un bonus que vence y una recepción tardía, se registró un solo inicio y una sola entrega. Para repetir el ensayo de 3.000 solicitudes de inicio y 1.000 presentaciones de la recepción, ejecutar `node ikanager/examples/limits.mjs --stress`. El alcance es el transporte interno simulado.
