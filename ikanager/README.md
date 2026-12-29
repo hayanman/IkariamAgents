@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H2.6 · Cierre de H2** · [Prueba de estrés y resultados](docs/limites.md) · [Aula](docs/aprender-h2.md) · [Ensayo](examples/limits.mjs) · [Pruebas](tests/limits.test.mjs)
+
+Con ocho procesos, una copia anterior al intento, un bonus que vence y una recepción tardía, se registró un solo inicio y una sola entrega. Para repetir el ensayo de 3.000 solicitudes de inicio y 1.000 presentaciones de la recepción, ejecutar `node ikanager/examples/limits.mjs --stress`. El alcance es el transporte interno simulado.
+
 **H2.5** · [Recuperación entre sesiones](docs/recuperacion.md) · [Diario](src/attempt-journal.mjs) · [Control de vigencia](src/session-head.mjs) · [Copias](src/session-recovery.mjs) · [Ejemplo](examples/recovery.mjs) · [Pruebas](tests/session-recovery.test.mjs)
 
 Una copia anterior al intento puede mostrar una reserva que ya se ha utilizado. La nueva sesión recupera el justificante del diario compartido y bloquea la repetición. En otra conversación se puede consultar el último corte publicado sin permiso de escritura. Ejecutar `node ikanager/examples/recovery.mjs` desde la raíz con Node 24.

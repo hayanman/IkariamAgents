@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync,existsSync,symlinkSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync,existsSync,symlinkSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {setTimeout as pause} from 'node:timers/promises';
@@ -155,7 +155,10 @@ test('el receptor caduca si no aparece el cierre y rechaza confirmaciones no vac
   const dir=path('marca');
   const pending=waitOnce(dir,2000);
   while(!existsSync(dir))await pause(2);
-  writeFileSync(join(dir,'ready'),'otro');
+  // El receptor puede consultar la marca entre la creación y la escritura.
+  // Publicamos la marca inválida completa para que nunca aparezca vacía.
+  writeFileSync(join(dir,'pending'),'otro');
+  renameSync(join(dir,'pending'),join(dir,'ready'));
   await assert.rejects(pending,/Confirmación/);
 });
 test('productor de pantalla, archivo y SQLite respetan identidad, filtro y suma',async t=>{

@@ -57,12 +57,15 @@ export function project(s,operations,at) {
     const ships=op.protectShips&&!reflected?intent.ships:0;
     reservedShips=add(reservedShips,ships);
     const cargo={},space={};
+    // Tanto el débito como la recepción vinculada prueban que la carga
+    // ya salió del inventario. Una prueba posterior no puede atrasar esa
+    // cota y volver a descontar la misma carga de una lectura intermedia.
+    const spentBy=[op.debitBy,op.receiptBy].filter(Boolean).sort()[0];
     for(const [resource,n] of Object.entries(op.cargo)) {
       const source=index.get(series(intent.originId,resource));
       const target=index.get(series(intent.destinationId,resource));
       // El débito puede estar demostrado pero faltar en el saldo anterior.
       // Solo un corte posterior a la prueba permite dejar de contabilizarlo.
-      const spentBy=op.debitBy??op.receiptBy;
       if(!spentBy||!source||source.observedAt<=spentBy) {
         cargo[resource]=n;
         if(source) {
@@ -86,7 +89,8 @@ export function project(s,operations,at) {
       stockDeficit:Math.max(0,-free),spaceDeficit:room==null?null:Math.max(0,-room)});
   }
   const availableShips=Math.max(0,fleet.availableShips-reservedShips);
-  return {balances:rows,commitments,fleet:{...fleet,observedAt:s.fleet.observedAt,fresh:valid(s.fleet.observedAt),
+  const fresh=valid(s.fleet.observedAt)&&(!s.refreshBy||at<s.refreshBy);
+  return {balances:rows,commitments,fleet:{...fleet,observedAt:s.fleet.observedAt,fresh,
     free:fleet.availableShips,reservedShips,availableShips,capacity:units(availableShips*fleet.perShip),
     deficit:Math.max(0,reservedShips-fleet.availableShips)}};
 }

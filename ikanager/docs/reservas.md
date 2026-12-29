@@ -48,9 +48,11 @@ Si se conocen las compras y el bonus, se puede utilizar el siguiente formato. `b
 | 08:45 | Mejora de carga | 13 | 9 | 560 | 5.040 |
 
 - `fleetTimeline(fleet, knownAt)` calcula `current`, las transiciones `steps` y el estado `at(segundosDesdeElCorte)`. Cada cambio posterior al corte expresa valores absolutos en orden cronológico. Una renovación sustituye el bonus e indica su propio vencimiento si se conoce. Si coinciden caducidad y renovación se calcula un único estado.
-- Sin vencimiento conocido, el escenario mantiene el último valor hasta que llegue otro dato. No presume hora de reinicio, renovación, premio diario ni desglose. Para pasar de una cabecera sin desglose a una cifra de compras se necesitan también los barcos bonificados. Una cabecera nueva sin desglose sustituye la composición antigua.
+- Sin vencimiento conocido, el escenario mantiene el último valor hasta que llegue otro dato. No presume hora de reinicio, renovación, premio diario ni desglose. Para pasar de una cabecera sin desglose a una cifra de compras se necesitan también los barcos bonificados. En el calendario de simulación, una cabecera nueva sin desglose sustituye la composición antigua.
 - La simulación admite `changes` para hipótesis futuras. Al jugar, renovar los datos observados y el instante real de lectura. La vía de reserva solo acepta lecturas fechadas sin hipótesis. El formato anterior `{availableShips, perShip}` queda disponible para simulaciones fijas.
 - Los barcos libres pueden caer hasta cero. Las ocupaciones se conservan incluso si se reduce el total. Un viaje ya cargado mantiene sus barcos y su carga original.
+
+En el diario de reservas, [H2.6](limites.md) conserva un vencimiento conocido si llega el mismo total sin desglose o si cambia la cifra de compras manteniendo el mismo bonus. Cambiar la composición o prolongar el bonus exige una observación posterior. Cuando el total cambia sin indicar cuántos barcos son temporales, la lectura pierde vigencia al llegar al vencimiento conocido y se pide una nueva comprobación. La fecha de registro no sustituye la fecha de observación.
 
 ### Efecto en los cálculos
 

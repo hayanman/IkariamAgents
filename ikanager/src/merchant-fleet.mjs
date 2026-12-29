@@ -6,6 +6,34 @@ import {utc} from './wine.mjs';
 export const BASE_CAPACITY=500,UPGRADE_STEP=20;
 export const shipCapacity=level=>add(BASE_CAPACITY,units(units(level)*UPGRADE_STEP));
 
+// H2.6 · Una cabecera parcial puede volver a importar el mismo total
+// sin mencionar cuándo vence el bonus. El instante de registro de ese
+// resumen no constituye una renovación. Ambas lecturas ya están validadas.
+export function reconcileFleet(previous,incoming,refreshBy) {
+  const {purchasedShips,bonusShips,bonusUntil}=previous;
+  const {observedAt}=incoming;
+  check(observedAt>=previous.observedAt,'La flota retrocede');
+  const deadline=bonusUntil??refreshBy;
+  if(!deadline||observedAt>=deadline)return {fleet:incoming};
+  const header=incoming.purchasedShips===undefined;
+  if(!bonusUntil) {
+    // Sigue sin saberse qué parte de un total distinto vencerá.
+    const resolved=incoming.bonusUntil||incoming.bonusShips===0;
+    return resolved?{fleet:incoming}:{fleet:incoming,refreshBy:deadline};
+  }
+  const matches=header?incoming.total===purchasedShips+bonusShips:
+    incoming.purchasedShips===purchasedShips&&incoming.bonusShips===bonusShips;
+  if(observedAt===previous.observedAt)
+    check(matches&&(!incoming.bonusUntil||incoming.bonusUntil<=bonusUntil),
+      'Cambiar la composición o prolongar el bonus exige una lectura posterior');
+  if(incoming.bonusUntil||incoming.bonusShips===0)return {fleet:incoming};
+  if(header&&matches)return {fleet:{...incoming,purchasedShips,bonusShips,bonusUntil}};
+  if(incoming.bonusShips===bonusShips)return {fleet:{...incoming,bonusUntil}};
+  // El total nuevo vale hasta el próximo vencimiento conocido. Si falta
+  // el desglose, no se puede atribuir la diferencia a compras ni a regalos.
+  return {fleet:incoming,refreshBy:deadline};
+}
+
 const allowed=['purchasedShips','bonusShips','bonusUntil','total','free','busyShips','upgradeLevel','perShip'];
 function only(o,names) {
   check(o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).every(k=>names.includes(k)),

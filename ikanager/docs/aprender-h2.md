@@ -125,3 +125,30 @@ Puedes describir lo conocido al guardar, los compromisos de ese instante y qué 
 </details>
 
 **Práctica.** Ejecuta `node ikanager/examples/recovery.mjs`. Busca las dos entradas pendientes, el bloqueo inicial y el único paso por el simulador. La [guía de recuperación](recuperacion.md) explica por qué sincronizar tampoco renueva los saldos.
+
+## H2.6 · Dos sesiones, un solo transporte
+
+Esta vez la obra pide 1.080 de madera. Hay dos mercantes comprados y otro temporal. Cada uno admite 540. La primera reserva cubre 900 y la segunda las 180 unidades restantes. Dos sesiones recuperan la primera reserva y se ponen al día antes de competir por iniciarla.
+
+<details>
+<summary>¿Qué sucede si ambas lo intentan un segundo antes de que caduque el bonus?</summary>
+
+Una sesión confirma el intento. La otra detecta el avance del diario. Tras sincronizarse, puede recuperar el mismo justificante. Vencer el bonus después de iniciar el viaje deja un barco de déficit mientras sigan los dos compromisos.
+
+</details>
+
+<details>
+<summary>¿Y si las dos esperan al segundo exacto de vencimiento?</summary>
+
+Quedan dos barcos para tres compromisos. Ambas sesiones se detienen. Hay que revisar el reparto de la flota antes de intentar el primer viaje.
+
+</details>
+
+<details>
+<summary>Llega tarde la confirmación de las 900 unidades y aparece dos veces. ¿Qué queda pendiente?</summary>
+
+El mismo movimiento acredita una entrega. Tras renovar los saldos, las 180 unidades restantes siguen reservadas con un barco. Queda libre el otro mercante comprado. Volver a importar el total de ayer no recupera el bonus.
+
+</details>
+
+**Práctica.** Ejecuta `node ikanager/examples/limits.mjs` para trabajar con dos procesos. Con `--stress` participan ocho. Compara los [resultados y los dos errores encontrados](limites.md).

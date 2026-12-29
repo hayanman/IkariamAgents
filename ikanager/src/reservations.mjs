@@ -6,6 +6,7 @@ import {fields,shipmentIntents} from './operation-intent.mjs';
 import {operationBook} from './operations.mjs';
 import {add,byId,check,comparePriority,score} from './trade-balance.mjs';
 import {validateReading,project,impediment} from './reservation-balance.mjs';
+import {reconcileFleet} from './merchant-fleet.mjs';
 import {utc} from './wine.mjs';
 
 export const RESERVATIONS='reservations.transport.v1';
@@ -39,12 +40,13 @@ export function reservationBook(account,opening) {
     ordered(s.recordedAt);
     check(s.version===add(version,1),'Versión de lectura incorrecta');
     validateReading(scope,s,log.review(s.recordedAt).operations);
-    check(s.fleet.observedAt>=reading.fleet.observedAt,'La flota retrocede');
+    const update=reconcileFleet(reading.fleet,s.fleet,reading.refreshBy);
     for(const b of s.balances) {
       const old=reading.balances.find(r=>b.cityId===r.cityId&&b.resource===r.resource);
       check(!old||b.observedAt>=old.observedAt,'El saldo retrocede');
     }
-    reading=s;
+    // Guardar el original permite reconstruir la decisión sin modificar la evidencia.
+    reading={...s,...update};
     version=s.version;
     clock=s.recordedAt;
     history.push({kind:'refresh',reading:s});
