@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.1 · Recuperar una operación** · [Guía](docs/consulta.md) · [Lector](src/operation-reader.mjs) · [Ejemplo](examples/operation-query.mjs) · [Pruebas](tests/operation-query.test.mjs)
+
+¿Qué sigue comprometido después de interrumpir un envío? Ejecutar `node ikanager/examples/operation-query.mjs` desde la raíz con Node 24. Un segundo proceso recupera una sola operación autorizada y muestra la ficha, los datos que la respaldan y la prueba pendiente. El ensayo utiliza dos escenarios ficticios con el mismo alias.
+
 **H3.5 · Cierre de H3** · [Resultados y límites](docs/cierre-h3.md) · [Mediciones](examples/offline-history.mjs) · [Pruebas](tests/offline-history.test.mjs)
 
 El prototipo sin conexión superó los 14 casos y los 65 campos del banco en la misma revisión. Un reinicio y dos restauraciones independientes conservaron la operación pendiente sin repetir el intento. Ejecutar `node ikanager/examples/offline-history.mjs` desde la raíz con Node 24 para medir apertura, consulta y restauración con hasta 5.000 actualizaciones.
