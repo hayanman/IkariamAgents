@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Inicio, cierre y publicación de sesiones de Ikanager. Python 3.11+ y Node 24."""
 import argparse
-import fcntl
 import io
 import json
 import os
@@ -137,8 +136,12 @@ def launch(store, args):
                 ticket = {'index': index, 'tag': base, 'meta': details, 'mode': mode, 'when': when}
                 private_write(target/TICKET, encoded(ticket))
                 # Una segunda apertura sobre la misma ruta debe fallar, incluso con dos procesos.
-                work.mkdir()
-                os.replace(target, work)
+                if os.name == 'nt':
+                    # rename en Windows ya rechaza el destino si otro proceso ganó.
+                    os.rename(target, work)
+                else:
+                    work.mkdir()
+                    os.replace(target, work)
                 receipt = {'copia': ref['n'], **brief}
                 if mode == 'fallback':
                     # El respaldo puede preceder a una intervención que solo conoce el índice.
@@ -202,10 +205,40 @@ def propose(store, work, uploaded=None):
     return index_name(slot), encoded(doc)+b'\n', ticket['tag']
 
 
+def lock_writer(lock):
+    """Un único escritor local hasta cerrar el descriptor al salir del bloque."""
+    if os.name == 'nt':
+        import msvcrt
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+
+def install_index(source, target):
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        move = ctypes.WinDLL('kernel32', use_last_error=True).MoveFileExW
+        move.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+        move.restype = wintypes.BOOL
+        replace_existing, write_through = 1, 8
+        if not move(str(source), str(target), replace_existing | write_through):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return
+    os.replace(source, target)
+    fd = os.open(target.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def publish_local(store, work):
     """Ejemplo de proveedor con bloqueo de escritores y sustitución atómica del índice."""
     with open(store.folder/'.escritura', 'a+b') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_writer(lock)
         check_head(store, load_ticket(work))
         ref = prepare(work)
         if not ref:
@@ -217,12 +250,7 @@ def publish_local(store, work):
         with tempfile.TemporaryDirectory(dir=store.folder) as tmp:
             p = Path(tmp)/name
             private_write(p, raw)
-            os.replace(p, store.folder/name)
-        fd = os.open(store.folder, os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+            install_index(p, store.folder/name)
         return {'estado': 'guardado', 'copia': ref['n']}
 
 

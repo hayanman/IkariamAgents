@@ -4,7 +4,7 @@ import {scopeOf} from './shipment-events.mjs';
 import {key} from './observations.mjs';
 import {fields,shipmentIntents} from './operation-intent.mjs';
 import {operationBook} from './operations.mjs';
-import {add,byId,check,comparePriority,score} from './trade-balance.mjs';
+import {add,byId,check,comparePriority,score,units} from './trade-balance.mjs';
 import {validateReading,project,impediment} from './reservation-balance.mjs';
 import {reconcileFleet} from './merchant-fleet.mjs';
 import {utc} from './wine.mjs';
@@ -28,6 +28,17 @@ function priority({ranks},mode) {
 }
 
 export function reservationBook(account,opening) {
+  return makeBook(account,opening);
+}
+
+// H3 conserva las rondas en su propio diario. El formato de copia H2 no
+// admite rondas ni excepciones a la versión de la propuesta.
+export function offlineBook(account,opening,deferred) {
+  check(deferred instanceof Map,'Falta el registro de aplazamientos');
+  return makeBook(account,opening,deferred);
+}
+
+function makeBook(account,opening,deferred) {
   const scope=scopeOf(account),policies=new Map(),events=new Map(),decisions=new Map();
   let log=operationBook(scope),reading=copy(opening);
   validateReading(scope,reading,[]);
@@ -106,7 +117,9 @@ export function reservationBook(account,opening) {
     return result;
   }
 
-  function reserveBatch(inputs) {
+  function allocate(inputs,roundVersion) {
+    const round=roundVersion!==undefined;
+    if(round)check(units(roundVersion)===version,'Versión de ronda incorrecta');
     const batch=copy(inputs);
     check(Array.isArray(batch)&&batch.length,'Lote de reserva vacío');
     const requests=new Map(),pending=[];
@@ -134,25 +147,31 @@ export function reservationBook(account,opening) {
         return comparePriority(x,y)||byId(x.expiresAt,y.expiresAt)||byId(x.operationId,y.operationId)||
           byId(a.reservationId,b.reservationId);
       });
-      // Comparación y cambio sobre una sola versión de la cuenta. Cada
-      // aceptación avanza la versión. Un conflicto exige una nueva propuesta.
+      // H2 compara cada solicitud con la versión vigente. En una ronda H3
+      // se parte de la misma versión para todos y se recalcula lo que queda.
       const draft=operationBook(scope,log.snapshot()),results=[];
       let next=version;
       for(const r of pending) {
         const {originId,destinationId,slot,...event}=r;
         const op=ops.get(r.operationId),policy=policies.get(r.operationId);
+        // Cada adjudicación de la ronda reduce los tres presupuestos de la
+        // siguiente solicitud. Las reglas y la versión de apertura no cambian.
+        const remaining=round&&next!==version?
+          {...view,...project(reading,draft.review(at).operations,at)}:view;
+        const validVersion=op.stateVersion===String(policy.version)&&
+          (round?policy.version===roundVersion||deferred.has(op.operationId):policy.version===next);
         const reason=op.proposalId!==r.proposalId?'proposal_changed':
           op.status!=='proposed'?'inactive':
-          op.stateVersion!==String(next)||policy.version!==next?'version_conflict':
+          !validVersion?'version_conflict':
           originId!==op.intent.originId?'origin_changed':
           destinationId!==op.intent.destinationId?'destination_changed':
-          slot!==policy.slot?'slot_changed':impediment(view,op);
+          slot!==policy.slot?'slot_changed':impediment(remaining,op);
         if(!reason) {
           draft.record({kind:'reserve',...event});
           next=add(next,1);
         }
         const result={operationId:op.operationId,reservationId:r.reservationId,accepted:!reason,reason,
-          recordedAt:at,fleetObservedAt:view.fleet.observedAt,availableShips:view.fleet.availableShips,
+          recordedAt:at,fleetObservedAt:view.fleet.observedAt,availableShips:remaining.fleet.availableShips,
           version:next,priority:op.priority,mode:reading.mode,perShip:view.fleet.perShip,
           ships:reason?0:op.intent.ships,cargo:reason?{}:op.cargo};
         results.push({request:r,result});
@@ -167,7 +186,8 @@ export function reservationBook(account,opening) {
   }
 
   const snapshot=()=>structuredClone({model:RESERVATIONS,opening:initial,history});
-  return {record,reserveBatch,review,refresh,snapshot};
+  const book={record,reserveBatch:inputs=>allocate(inputs),review,refresh};
+  return deferred?{...book,reserveRound:(inputs,v)=>allocate(inputs,units(v))}:{...book,snapshot};
 }
 
 // Reproducir decisiones sobre lecturas originales, sin confiar en saldos

@@ -2,6 +2,7 @@
 import {once} from 'node:events';
 import {appendFileSync,readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
+import {interruptHere} from '../examples/interrupt.mjs';
 import {account,at,prepared} from '../examples/attempt-case.mjs';
 import {openTransportSession} from '../src/attempt-journal.mjs';
 
@@ -16,9 +17,9 @@ try {
   } else {
     const exec=DatabaseSync.prototype.exec;
     DatabaseSync.prototype.exec=function(sql) {
-      if(sql==='COMMIT'&&mode==='before')process.kill(process.pid,'SIGKILL');
+      if(sql==='COMMIT'&&mode==='before')interruptHere(mode);
       const value=exec.call(this,sql);
-      if(sql==='COMMIT'&&mode==='after')process.kill(process.pid,'SIGKILL');
+      if(sql==='COMMIT'&&mode==='after')interruptHere(mode);
       return value;
     };
   }

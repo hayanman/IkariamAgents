@@ -6,9 +6,9 @@ import {check,units,add} from './trade-balance.mjs';
 import {constantBalance} from './temporal.mjs';
 import {atSecond} from './multi-trip.mjs';
 import {utc} from './wine.mjs';
+import {seriesRow as city} from './offline-inventory.mjs';
 
 const age=(at,row)=>(Date.parse(at)-Date.parse(row.observedAt))/1000;
-const city=(state,id)=>state.rows.find(c=>c.cityId===id);
 function cut(state,knownAt) {
   check(state.book&&utc(knownAt)>=state.entries.at(-1).recordedAt,'Falta un corte válido');
   return state.book.review(knownAt);
@@ -21,7 +21,7 @@ export function stockOutlook(state,input) {
   const {knownAt,cityId,forecast}=input;
   const view=cut(state,knownAt);
   const observed=city(state,key(cityId))?.stock;
-  const fresh=view.balances.find(b=>b.cityId===cityId)?.fresh??false;
+  const fresh=view.balances.find(b=>b.cityId===cityId&&b.resource==='wine')?.fresh??false;
   if(forecast!==undefined) {
     fields(forecast,['worldId','accountId','scenarioId','cityId','resource','computedAt','at','units']);
     const {resource,computedAt,at,units:value,...identity}=forecast;
@@ -67,8 +67,8 @@ export function coverage(state,input) {
   if(view.fleet.bonusUntil)expires.push(view.fleet.bonusUntil);
   if(view.fleet.refreshBy)expires.push(view.fleet.refreshBy);
 
-  const source=view.balances.find(b=>b.cityId===originId);
-  const target=view.balances.find(b=>b.cityId===destinationId);
+  const source=view.balances.find(b=>b.cityId===originId&&b.resource==='wine');
+  const target=view.balances.find(b=>b.cityId===destinationId&&b.resource==='wine');
   const origin=balance(from,knownAt),destination=balance(to,knownAt);
   const floor=source.floor??0;
   // No comprometer producción futura ni hueco todavía sin observar. Para

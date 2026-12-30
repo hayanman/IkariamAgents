@@ -1,4 +1,4 @@
-// H3.1 · Inventario para un escenario aislado de transporte de vino.
+// Inventario por ciudad y material para un escenario aislado de transporte.
 // La aplicación proporciona una sola conexión y controla la transacción.
 import {readFileSync} from 'node:fs';
 import {isDeepStrictEqual as same} from 'node:util';
@@ -13,7 +13,15 @@ import {utc} from './wine.mjs';
 
 export const inventorySchema=readFileSync(new URL('./schema.sql',import.meta.url),'utf8')+
   'CREATE TABLE offline_commitments(operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL) STRICT;';
-const paths=['stocks.wine','capacity.wine','production_per_hour.wine','wine_consumption_per_hour'];
+function pathsFor(resource) {
+  const paths=['stocks.'+resource,'capacity.'+resource,'production_per_hour.'+resource];
+  if(resource==='wine')paths.push('wine_consumption_per_hour');
+  return paths;
+}
+
+export function seriesRow(state,id,resource='wine') {
+  return state.rows.find(c=>c.cityId===id&&(c.resource??'wine')===resource);
+}
 
 export function projection(db) {
   function within(fn) {
@@ -24,15 +32,17 @@ export function projection(db) {
   const readings=observations(db,store.record,within);
   const shipments=shipmentLog(db,store.latest,within);
 
-  function capture(scope,page) {
+  function capture(scope,page,materials) {
+    const names=materials??['wine'],paths=names.flatMap(pathsFor);
     fields(page,['worldId','accountId','scenarioId','source','captureId','recordedAt','fleet','cities']);
     check(same(scopeOf(scope),scopeOf(page))&&scope.scenarioId===page.scenarioId,'Otra cuenta o escenario');
     const {cities,recordedAt}=page;
     check(Array.isArray(cities)&&cities.length>=2,'Faltan ciudades');
     const ids=new Set();
     for(const c of cities) {
-      fields(c,['id','stocks','capacity','production_per_hour','wine_consumption_per_hour','field_times']);
-      for(const row of [c.stocks,c.capacity,c.production_per_hour])fields(row,['wine']);
+      fields(c,['id','stocks','capacity','production_per_hour','field_times',
+        ...(names.includes('wine')?['wine_consumption_per_hour']:[])]);
+      for(const row of [c.stocks,c.capacity,c.production_per_hour])fields(row,names);
       fields(c.field_times,paths);
       check(!ids.has(key(c.id)),'Ciudad duplicada');
       ids.add(c.id);
@@ -40,18 +50,19 @@ export function projection(db) {
       store.saveCity({...scope,cityId:c.id,name:c.id});
     }
     const result=readings.capture(scope,page,{});
-    check(result.inserted===paths.length*cities.length,'Captura de vino incompleta');
-    return cities.map(c=>{
+    check(result.inserted===paths.length*cities.length,'Captura de inventario incompleta');
+    return cities.flatMap(c=>names.map(resource=>{
       const city={...scope,cityId:c.id};
-      const data=paths.map(path=>{
+      const data=pathsFor(resource).map(path=>{
         const row=readings.latest(city,path,recordedAt);
         check(row.status==='observed'&&row.observedAt===c.field_times[path],
           'Lectura contradictoria o anterior al último valor');
         return row;
       });
       const [stock,capacity,production,consumption]=data;
-      return {cityId:c.id,stock,capacity,production,consumption};
-    });
+      return {cityId:c.id,...(materials?{resource}:{}),stock,capacity,production,
+        ...(consumption?{consumption}:{})};
+    }));
   }
 
   function evidence(scope,fact) {
@@ -82,9 +93,9 @@ export function compareProjections(live,rebuilt) {
 export function asReading(state,page,rows) {
   const {scope,rules,book}=state;
   const {recordedAt,fleet}=page;
-  const balances=rows.map(({cityId,stock,capacity})=>{
-    const floor=rules.floors?.find(x=>x.cityId===cityId)?.units;
-    return {cityId,resource:'wine',stock:stock.units,capacity:capacity.units,
+  const balances=rows.map(({cityId,stock,capacity,resource='wine'})=>{
+    const floor=rules.floors?.find(x=>x.cityId===cityId&&(x.resource??'wine')===resource)?.units;
+    return {cityId,resource,stock:stock.units,capacity:capacity.units,
       observedAt:stock.observedAt,...(floor===undefined?{}:{floor})};
   });
   return {...scopeOf(scope),mode:rules.mode,rulesVersion:rules.version,recordedAt,
@@ -93,10 +104,11 @@ export function asReading(state,page,rows) {
 
 export function dependency(state,intent,at) {
   const fresh=row=>row&&(Date.parse(at)-Date.parse(row.observedAt))/1000<state.rules.maxAgeSeconds;
-  const city=id=>state.rows.find(c=>c.cityId===id);
-  const from=city(intent.originId),to=city(intent.destinationId);
-  if(!fresh(from?.stock))return 'refresh_stock';
-  if(!fresh(to?.stock)||!fresh(to?.capacity))return 'refresh_space';
+  for(const {resource} of intent.lines) {
+    const from=seriesRow(state,intent.originId,resource),to=seriesRow(state,intent.destinationId,resource);
+    if(!fresh(from?.stock))return 'refresh_stock';
+    if(!fresh(to?.stock)||!fresh(to?.capacity))return 'refresh_space';
+  }
   return null;
 }
 
@@ -117,12 +129,12 @@ export function simulate(state,input) {
   const reason=dependency(state,intent,knownAt);
   if(reason)return {status:'blocked',reason};
   if(view.commitments.length||view.attempts)return {status:'blocked',reason:'check_existing_transfers'};
-  const origin=view.balances.find(b=>b.cityId===intent.originId);
+  const origin=view.balances.find(b=>b.cityId===intent.originId&&b.resource==='wine');
   if(origin.floor&&amount>origin.available)return {status:'blocked',reason:'stock_short'};
   if(!view.fleet.fresh||intent.ships>view.fleet.availableShips||
     intent.ships!==Math.ceil(amount/view.fleet.perShip))return {status:'blocked',reason:'check_fleet'};
   function project(cityId,kind,at) {
-    const {stock,capacity,production,consumption}=state.rows.find(c=>c.cityId===cityId);
+    const {stock,capacity,production,consumption}=seriesRow(state,cityId);
     if([capacity,production,consumption].some(r=>Date.parse(knownAt)-Date.parse(r.observedAt)>=
       state.rules.maxAgeSeconds*1000))return {status:'refresh_fields'};
     const series={...scopeOf(state.scope),cityId,resource:'wine'};

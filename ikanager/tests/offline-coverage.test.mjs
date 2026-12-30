@@ -13,11 +13,15 @@ function fixture(t,modify=()=>{}) {
   x.page.cities[1].wine_consumption_per_hour=40;
   modify(x);
   const dir=mkdtempSync(join(tmpdir(),'supply-'));
-  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const sessions=[];
+  t.after(()=>{
+    for(const session of sessions)session.close();
+    rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
   const ref=createOffline(join(dir,'live.sqlite'),x.scope,x.rules);
   function open(){
     const s=openOffline(ref,x.scope);
-    t.after(()=>s.close());
+    sessions.push(s);
     return s;
   }
   const session=open();

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {assertInterrupted} from '../examples/interrupt.mjs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,mkdtempSync,readFileSync,renameSync,rmSync,truncateSync,writeFileSync} from 'node:fs';
@@ -37,7 +38,8 @@ function setup(t) {
   b.close();
   const bundle=join(dir,'input.json'),trace=join(dir,'trace');
   writeFileSync(bundle,JSON.stringify({ref,checkpoint}));
-  return {file,head,ref,open,checkpoint,bundle,trace};
+  const close=j=>{j.close();sessions.splice(sessions.indexOf(j),1);};
+  return {file,head,ref,open,close,checkpoint,bundle,trace};
 }
 
 test('Una copia con la reserva todavía vigente no da permiso para un segundo intento',async t=>{
@@ -177,8 +179,16 @@ for(const name of ['file','head']) {
   test('Un archivo ausente, sustituido o truncado impide recuperar · '+name,async t=>{
     const f=setup(t),path=f[name],saved=path+'.saved';
     const j=f.open();
-    renameSync(path,saved);
-    await assert.rejects(j.tryOnce(command,at(2),never),{code:'unavailable'});
+    try {
+      renameSync(path,saved);
+      await assert.rejects(j.tryOnce(command,at(2),never),{code:'unavailable'});
+    } catch(error) {
+      // SQLite en Windows puede impedir la sustitución mientras esté abierto.
+      if(process.platform!=='win32'||error.code!=='EBUSY'||error.syscall!=='rename')throw error;
+      assert.ok(existsSync(path)&&!existsSync(saved));
+      f.close(j);
+      renameSync(path,saved);
+    }
     assert.throws(()=>f.open(),{code:'unavailable'});
     assert.ok(!existsSync(path));
     writeFileSync(path,readFileSync(saved));
@@ -208,7 +218,7 @@ for(const mode of ['before','after']) {
   test('Interrupción del proceso alrededor de la confirmación conjunta · '+mode,async t=>{
     const {open,checkpoint,bundle,trace}=setup(t);
     const child=spawnSync(process.execPath,[worker,bundle,trace,mode],{timeout:20000,encoding:'utf8'});
-    assert.equal(child.signal,'SIGKILL',child.stderr);
+    assertInterrupted(child,mode);
     assert.ok(!existsSync(trace));
     const j=open(checkpoint),v=j.review(at(3));
     const after=mode==='after';

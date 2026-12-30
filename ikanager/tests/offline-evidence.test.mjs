@@ -16,9 +16,9 @@ const {link,departure,receipt,free}=sampleEvidence(cut.operations[0],at);
 const trial=(events,saved,id='cargo')=>evidenceTrial(parent,id,at(200),events,saved);
 const resend=(e,t)=>({...e,eventId:'again-'+t,recordedAt:at(t)});
 const alter=(e,changes)=>({...e,fact:{...e.fact,...changes}});
-function dir(t) {
+function dir(t,close=()=>{}) {
   const path=mkdtempSync(join(tmpdir(),'late-evidence-'));
-  t.after(()=>rmSync(path,{recursive:true,force:true}));
+  t.after(()=>{close();rmSync(path,{recursive:true,force:true,maxRetries:3});});
   return path;
 }
 function numbers(v) {
@@ -153,9 +153,9 @@ test('un ensayo no puede intercambiarse, abrirse como copia ni iniciar órdenes'
 
 test('una sesión con el mercante liberado sigue rechazando la misma necesidad',async t=>{
   const {rules,page,plan,reservation,request}=scenario();
-  const ref=createOffline(join(dir(t),'current.sqlite'),scope,rules);
-  const s=openOffline(ref,scope);
-  t.after(()=>s.close());
+  let s;
+  const ref=createOffline(join(dir(t,()=>s?.close()),'current.sqlite'),scope,rules);
+  s=openOffline(ref,scope);
   s.capture(page);
   s.propose(plan);
   s.reserve(reservation);
@@ -172,9 +172,9 @@ test('una sesión con el mercante liberado sigue rechazando la misma necesidad',
 
 test('la sesión persistente da los mismos saldos y no descuenta de nuevo tras leer ambas ciudades',async t=>{
   const {rules,page,plan,reservation,request}=scenario();
-  const ref=createOffline(join(dir(t),'current.sqlite'),scope,rules);
-  const s=openOffline(ref,scope);
-  t.after(()=>s.close());
+  let s;
+  const ref=createOffline(join(dir(t,()=>s?.close()),'current.sqlite'),scope,rules);
+  s=openOffline(ref,scope);
   s.capture(page);
   s.propose(plan);
   s.reserve(reservation);

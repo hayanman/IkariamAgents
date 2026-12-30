@@ -7,7 +7,8 @@ import {openOffline} from '../src/offline-session.mjs';
 const [dir,mode]=process.argv.slice(2);
 const {ref,scope,request,at}=JSON.parse(readFileSync(join(dir,'worker.json'),'utf8'));
 const app=openOffline(ref,scope);
-const stop=()=>process.kill(process.pid,'SIGKILL');
+import {interruptHere} from '../examples/interrupt.mjs';
+const stop=()=>interruptHere(mode);
 const exec=DatabaseSync.prototype.exec;
 DatabaseSync.prototype.exec=function(sql) {
   const committing=sql==='COMMIT'&&this.location()===ref.file;

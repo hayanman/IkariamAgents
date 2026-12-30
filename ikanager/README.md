@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H3.4 · Reservas por prioridad** · [Guía](docs/prioridad.md) · [Rondas](src/offline-round.mjs) · [Competencia](examples/offline-priority.mjs) · [Viajes independientes](examples/offline-cargo.mjs)
+
+Dos solicitudes compiten por un saldo insuficiente. La de mayor prioridad viable obtiene los recursos y la otra queda aplazada sin retener carga, barcos ni espacio. Ejecutar `node ikanager/examples/offline-priority.mjs` desde la raíz con Node 24. Las [pruebas de prioridad](tests/offline-priority.test.mjs) invierten el orden de llegada y las [de carga](tests/offline-cargo.test.mjs) comprueban que cada viaje conserva su propia evidencia.
+
 **H3.3 · Decidir la carga mínima** · [Guía](docs/cobertura.md) · [Cálculo](src/offline-coverage.mjs) · [Ejemplo](examples/offline-coverage.mjs) · [Pruebas](tests/offline-coverage.test.mjs)
 
 ¿Cuánto vino hay que enviar para mantener el suministro hasta una hora determinada? Ejecutar `node ikanager/examples/offline-coverage.mjs` desde la raíz con Node 24 para comparar dos referencias de tiempo y un viaje que llegaría tarde. El cálculo deja intactas las existencias y las reservas.

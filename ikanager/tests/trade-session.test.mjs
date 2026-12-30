@@ -22,7 +22,6 @@ const schedule=[{originId:'1',destinationId:'2',hour:11,units:2000,resource:'win
 
 function setup(t,routes=[]) {
   const temp=mkdtempSync(join(tmpdir(),'trade-'));
-  t.after(()=>rmSync(temp,{recursive:true,force:true}));
   const file=join(temp,'estado.sqlite');
   const ledger=openLedger(file);
   const cityData=[];
@@ -51,7 +50,7 @@ function setup(t,routes=[]) {
     const db=new DatabaseSync(file,{readOnly:true});
     try {return planSession(db,profile,time,o);} finally {db.close();}
   };
-  t.after(()=>ledger.close());
+  t.after(()=>{ledger.close();rmSync(temp,{recursive:true,force:true,maxRetries:3});});
   return {ledger,run,file,temp};
 }
 

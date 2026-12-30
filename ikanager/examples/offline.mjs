@@ -1,5 +1,6 @@
 // Ejecutar con Node 24. Solo el proceso hijo de prueba termina a la fuerza.
 import assert from 'node:assert/strict';
+import {assertInterrupted,interruptHere} from './interrupt.mjs';
 import {appendFileSync,mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -32,7 +33,7 @@ async function interrupt(example) {
   await session.tryOnce(request,at(3),call);
   save('before.json',{initial:budget(initial),simulation:result,reserved:budget(reserved),
     attempted:session.review(at(3)),cut:session.review(at(90))});
-  process.kill(process.pid,'SIGKILL');
+  interruptHere('interrupt');
 }
 
 async function resume({scope,at,plan,request}) {
@@ -56,7 +57,7 @@ function child(dir,mode,input) {
     encoding:'utf8',timeout:20000});
   if(proc.error)throw proc.error;
   if(mode==='interrupt') {
-    assert.equal(proc.signal,'SIGKILL',proc.stderr);
+    assertInterrupted(proc,'interrupt');
     return read(join(dir,'before.json'));
   }
   assert.equal(proc.status,0,proc.stderr);

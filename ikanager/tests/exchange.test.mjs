@@ -90,7 +90,15 @@ test('un archivo parcial, excesivo, adicional o de versión desconocida no entra
     await assert.rejects(receive([first,bad]));
     assert.equal(read().counts.observed,0);
   }
-  symlinkSync(first,path('enlace'));
+});
+test('el intercambio rechaza un enlace a un archivo válido',async t=>{
+  const {path,put,receive}=setup(t);
+  const first=await put('válido',[wine]);
+  try {symlinkSync(first,path('enlace'));}
+  catch(error) {
+    if(process.platform==='win32'&&error.code==='EPERM')return t.skip('Windows deniega la creación de enlaces');
+    throw error;
+  }
   await assert.rejects(receive([path('enlace')]));
 });
 test('un importe incoherente al final bloquea también el primer filtro',async t=>{

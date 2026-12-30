@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {assertInterrupted} from '../examples/interrupt.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync,existsSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
@@ -12,12 +13,16 @@ import {createOffline,openOffline,restoreForReview,readArchive,inspectCopy} from
 
 function fixture(t,example=scenario()){
   const dir=mkdtempSync(join(tmpdir(),'offline-test-'));
-  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const sessions=[];
+  t.after(()=>{
+    for(const session of sessions)session.close();
+    rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
   const file=join(dir,'live.sqlite');
   const ref=createOffline(file,example.scope,example.rules);
   function open(copy){
     const s=openOffline(ref,example.scope,copy);
-    t.after(()=>s.close());
+    sessions.push(s);
     return s;
   }
   const session=open();
@@ -102,7 +107,7 @@ for(const mode of ['before','after','called'])test('cierre forzado del proceso Â
   const child=spawnSync(process.execPath,[fileURLToPath(new URL('./offline-worker.mjs',import.meta.url)),
     dir,mode],{encoding:'utf8',timeout:15000});
   if(child.error)throw child.error;
-  assert.equal(child.signal,'SIGKILL',child.stderr);
+  assertInterrupted(child,mode);
   const next=open(),v=next.review(at(20));
   const committed=mode==='before'?0:1;
   assert.equal(v.attempts,committed);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {assertInterrupted} from '../examples/interrupt.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync,readFileSync,appendFileSync,existsSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -34,7 +35,7 @@ for(const stage of ['before_commit','after_commit','after_call']) {
   test('corte real del proceso en '+stage+' y dos reaperturas',async t=>{
     const {file,trace,open,calls,command}=setup(t);
     const child=spawnSync(process.execPath,[worker,file,trace,stage],{encoding:'utf8',timeout:20000});
-    assert.equal(child.signal,'SIGKILL',child.stderr);
+    assertInterrupted(child,stage);
     const before=stage==='before_commit';
     assert.deepEqual(calls(),stage==='after_call'?[command.attemptId]:[]);
     for(let i=0;i<2;i++) {

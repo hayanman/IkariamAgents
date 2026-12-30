@@ -4,7 +4,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {fields} from './operation-intent.mjs';
 import {transaction} from './observations.mjs';
 import {check} from './trade-balance.mjs';
-import {start,change,COPY} from './offline-model.mjs';
+import {start,change,COPY,CARGO,CARGO_COPY} from './offline-model.mjs';
 import {inventorySchema,projection,compareProjections} from './offline-inventory.mjs';
 
 const schema=inventorySchema+`
@@ -41,7 +41,8 @@ export function append(db,state,entry) {
 }
 
 export function pack(state) {
-  return {model:COPY,seed:state.seed,entries:state.entries,sequence:state.seq,checksum:state.hash};
+  return {model:state.seed.model===CARGO?CARGO_COPY:COPY,seed:state.seed,entries:state.entries,
+    sequence:state.seq,checksum:state.hash};
 }
 
 function fromDatabase(db,purpose) {
@@ -54,14 +55,16 @@ function fromDatabase(db,purpose) {
       'Índice de operación inconsistente');
     return entry;
   });
-  return {model:COPY,seed:JSON.parse(meta.seed),entries,sequence:meta.seq,checksum:meta.checksum};
+  const seed=JSON.parse(meta.seed);
+  return {model:seed.model===CARGO?CARGO_COPY:COPY,seed,entries,sequence:meta.seq,checksum:meta.checksum};
 }
 
 // Se usa tanto para abrir el diario como para restaurar en una carpeta vacía.
 // Una copia nunca aporta tablas derivadas, rutas de archivos ni permisos.
 export function rebuild(db,scope,copy) {
   fields(copy,['model','seed','entries','sequence','checksum']);
-  check(copy.model===COPY&&Array.isArray(copy.entries)&&copy.entries.length===copy.sequence,
+  check(copy.model===(copy.seed?.model===CARGO?CARGO_COPY:COPY)&&
+    Array.isArray(copy.entries)&&copy.entries.length===copy.sequence,
     'Copia incompleta o incompatible');
   const state=start(copy.seed,scope);
   initialize(db,state,'archive');

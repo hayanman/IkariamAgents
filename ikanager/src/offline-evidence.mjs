@@ -21,9 +21,12 @@ function credited(view,report) {
     const c=report.cases.find(x=>x.caseId===op.attemptId);
     check(c?.status==='linked'&&c.movementId===op.movementId,'Vínculo de recepción incoherente');
     const effects=report.effects.filter(e=>e.movementId===op.movementId&&e.kind==='import');
-    check(effects.length===1&&effects[0].resource==='wine'&&effects[0].units===op.cargo.wine&&
-      effects[0].cityId===op.intent.destinationId,'Efecto de recepción incoherente');
-    imports.push({...effects[0],operationId:op.operationId});
+    check(effects.length===Object.keys(op.cargo).length,'Faltan efectos de recepción');
+    for(const [resource,units] of Object.entries(op.cargo)) {
+      const effect=effects.find(e=>e.resource===resource);
+      check(effect?.units===units&&effect.cityId===op.intent.destinationId,'Efecto de recepción incoherente');
+      imports.push({...effect,operationId:op.operationId});
+    }
   }
   check(new Set(imports.map(e=>e.id)).size===imports.length,'Recepción atribuida dos veces');
   return imports;
