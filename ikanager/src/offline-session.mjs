@@ -71,13 +71,20 @@ export function openOffline(reference,account,copy) {
   }
   try {run(()=>{});} catch(error) {db.close();throw error;}
 
-  function write(type,input,at=input.recordedAt) {
-    const request=clean(input);
+  // El lote permite cargar una serie de lecturas ya normalizadas. Se conserva
+  // una entrada completa por cambio y se comprueba la reconstrucción al final.
+  function writeAll(type,inputs,stamp) {
+    const requests=clean(inputs);
+    check(Array.isArray(requests)&&requests.length,'Lote de escritura vacío');
     return run(state=>{
-      const previous=position(state);
-      const {entry,result}=change(state,projection(db),type,request,at);
-      if(entry) {
-        append(db,state,entry);
+      const previous=position(state),tables=projection(db);
+      const results=requests.map(request=>{
+        const at=stamp===undefined?request.recordedAt:stamp;
+        const {entry,result}=change(state,tables,type,request,at);
+        if(entry)append(db,state,entry);
+        return result;
+      });
+      if(state.seq!==previous.seq) {
         advanceHead(db,previous,state.seq,state.hash);
         // Una escritura puede terminar sin error y dejar tablas incompletas.
         // Cotejar todavía bajo el bloqueo para poder revertir también el control.
@@ -85,8 +92,11 @@ export function openOffline(reference,account,copy) {
         check(same(position(stored),position(state)),'El corte guardado no coincide');
         verifyHead(db,stored);
       }
-      return result;
+      return results;
     },{write:true});
+  }
+  function write(type,input,at=input.recordedAt) {
+    return writeAll(type,[input],at)[0];
   }
   async function tryOnce(request,at,simulateTransport) {
     check(typeof simulateTransport==='function','Se requiere un simulador de ensayo');
@@ -98,6 +108,7 @@ export function openOffline(reference,account,copy) {
 
   return {
     capture:page=>write('capture',page),
+    captureBatch:pages=>writeAll('capture',pages),
     simulate:input=>run(state=>{
       const request=clean(input);
       return request.kind==='coverage'?coverage(state,request):simulate(state,request);

@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H3.5 · Cierre de H3** · [Resultados y límites](docs/cierre-h3.md) · [Mediciones](examples/offline-history.mjs) · [Pruebas](tests/offline-history.test.mjs)
+
+El prototipo sin conexión superó los 14 casos y los 65 campos del banco en la misma revisión. Un reinicio y dos restauraciones independientes conservaron la operación pendiente sin repetir el intento. Ejecutar `node ikanager/examples/offline-history.mjs` desde la raíz con Node 24 para medir apertura, consulta y restauración con hasta 5.000 actualizaciones.
+
 **H3.4 · Reservas por prioridad** · [Guía](docs/prioridad.md) · [Rondas](src/offline-round.mjs) · [Competencia](examples/offline-priority.mjs) · [Viajes independientes](examples/offline-cargo.mjs)
 
 Dos solicitudes compiten por un saldo insuficiente. La de mayor prioridad viable obtiene los recursos y la otra queda aplazada sin retener carga, barcos ni espacio. Ejecutar `node ikanager/examples/offline-priority.mjs` desde la raíz con Node 24. Las [pruebas de prioridad](tests/offline-priority.test.mjs) invierten el orden de llegada y las [de carga](tests/offline-cargo.test.mjs) comprueban que cada viaje conserva su propia evidencia.

@@ -36,12 +36,15 @@ export function observations(db, record, writeBatch = fn => transaction(db, fn, 
     VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`);
   const previous = db.prepare(`SELECT observed_at, value FROM resource_fields
     WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND source=? AND capture_id=?`);
-  const wine = db.prepare(`SELECT reading_id AS id, observed_at, recorded_at, units AS value, source
-    FROM wine_readings WHERE world_id=? AND account_id=? AND city_id=? AND recorded_at<=?
-    ORDER BY observed_at, recorded_at, reading_id`);
-  const other = db.prepare(`SELECT field_id AS id, observed_at, recorded_at, value, source
-    FROM resource_fields WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND recorded_at<=?
-    ORDER BY observed_at, recorded_at, field_id`);
+  const wine = `SELECT reading_id AS id, observed_at, recorded_at, units AS value, source
+    FROM wine_readings WHERE world_id=? AND account_id=? AND city_id=? AND recorded_at<=?`;
+  const other = `SELECT field_id AS id, observed_at, recorded_at, value, source
+    FROM resource_fields WHERE world_id=? AND account_id=? AND city_id=? AND path=? AND recorded_at<=?`;
+  const ordered = direction => ({
+    wine: db.prepare(wine+' ORDER BY observed_at '+direction+', recorded_at, reading_id'),
+    other: db.prepare(other+' ORDER BY observed_at '+direction+', recorded_at, field_id')
+  });
+  const chronological = ordered('ASC'), newest = ordered('DESC');
 
   const seal = db.prepare(`INSERT INTO collection_receipts
     (world_id,account_id,source,capture_id,recorded_at,fingerprint,transit,total)
@@ -112,13 +115,18 @@ export function observations(db, record, writeBatch = fn => transaction(db, fn, 
   }
 
   // Dos fuentes simultáneas que discrepan generan un único instante en conflicto.
-  function history(city, path, knownAt) {
+  function read(city, path, knownAt, lastOnly) {
     if (!paths.includes(path)) throw new TypeError('Campo no admitido');
     const k = [key(city.worldId), key(city.accountId), key(city.cityId)];
-    const rows = path === 'stocks.wine' ? wine.all(...k, utc(knownAt)) : other.all(...k, path, utc(knownAt));
+    const query = lastOnly ? newest : chronological;
+    const rows = path === 'stocks.wine' ? query.wine.iterate(...k, utc(knownAt))
+      : query.other.iterate(...k, path, utc(knownAt));
     const list = [];
     for (const r of rows) {
       const last = list.at(-1);
+      // Recorrer todas las fuentes del último instante, incluso en empate.
+      // Los índices permiten detenerse al llegar al instante anterior.
+      if (lastOnly && last && last.observedAt !== r.observed_at) break;
       if (last?.observedAt === r.observed_at) {
         if (last.units !== r.value) list[list.length - 1] = {observedAt: r.observed_at, status: 'conflict'};
       } else {
@@ -128,8 +136,11 @@ export function observations(db, record, writeBatch = fn => transaction(db, fn, 
     }
     return list;
   }
+  function history(city, path, knownAt) {
+    return read(city, path, knownAt, false);
+  }
   function latest(city, path, knownAt) {
-    return history(city, path, knownAt).at(-1) ?? {status: 'no_reading'};
+    return read(city, path, knownAt, true)[0] ?? {status: 'no_reading'};
   }
 
   // Un único corte para replanificar la visita. No se transfieren históricos
