@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.2 · Persistencia privada en D1** · [Guía](docs/persistencia-d1.md) · [Adaptador](src/managed-journal.mjs) · [Verificador](examples/managed-check.mjs) · [Pruebas](tests/managed-journal.test.mjs)
+
+Si la respuesta se pierde después de guardar una reserva, el mismo identificador permite recuperar el recibo sin descontar otra vez la carga. El ensayo conserva el diario y lo contrasta con H3.5. Ejecutar `node --test ikanager/tests/managed-journal.test.mjs` desde la raíz con Node 24 para reproducir los casos en local.
+
 **H4.1 · Recuperar una operación** · [Guía](docs/consulta.md) · [Lector](src/operation-reader.mjs) · [Ejemplo](examples/operation-query.mjs) · [Pruebas](tests/operation-query.test.mjs)
 
 ¿Qué sigue comprometido después de interrumpir un envío? Ejecutar `node ikanager/examples/operation-query.mjs` desde la raíz con Node 24. Un segundo proceso recupera una sola operación autorizada y muestra la ficha, los datos que la respaldan y la prueba pendiente. El ensayo utiliza dos escenarios ficticios con el mismo alias.
