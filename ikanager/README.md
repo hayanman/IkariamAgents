@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.3 · Consultar un envío desde el chat y el móvil** · [Guía](docs/consulta-privada.md) · [Consulta](src/private-query.mjs) · [Ejemplo](examples/private-consult.mjs) · [Pruebas](tests/private-query.test.mjs)
+
+¿Por qué sigue pendiente V-001? El resumen y el detalle conservan la misma hora, el mismo motivo y los mismos compromisos. Ejecutar `node ikanager/examples/private-consult.mjs` desde la raíz con Node 24. Las continuaciones de ensayo permiten comparar la salida y la recepción sin cambiar el diario inicial.
+
 **H4.2 · Persistencia privada en D1** · [Guía](docs/persistencia-d1.md) · [Adaptador](src/managed-journal.mjs) · [Verificador](examples/managed-check.mjs) · [Pruebas](tests/managed-journal.test.mjs)
 
 Si la respuesta se pierde después de guardar una reserva, el mismo identificador permite recuperar el recibo sin descontar otra vez la carga. El ensayo conserva el diario y lo contrasta con H3.5. Ejecutar `node --test ikanager/tests/managed-journal.test.mjs` desde la raíz con Node 24 para reproducir los casos en local.
