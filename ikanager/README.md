@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.4 · Registrar lecturas y comparar envíos** · [Guía](docs/registro-y-cobertura.md) · [Servicio](src/supply-service.mjs) · [Ejemplo](examples/supply-demo.mjs) · [Pruebas](tests/supply.test.mjs)
+
+¿Hasta cuándo tiene vino B y qué ocurre si la salida se retrasa tres horas? Ejecutar `node ikanager/examples/supply-demo.mjs` desde la raíz con Node 24. El ejemplo distingue las ocho horas desde ahora de las ocho horas desde la llegada y avisa cuando hay que renovar una lectura. Las cantidades quedan sin reservar.
+
 **H4.3 · Consultar un envío desde el chat y el móvil** · [Guía](docs/consulta-privada.md) · [Consulta](src/private-query.mjs) · [Ejemplo](examples/private-consult.mjs) · [Pruebas](tests/private-query.test.mjs)
 
 ¿Por qué sigue pendiente V-001? El resumen y el detalle conservan la misma hora, el mismo motivo y los mismos compromisos. Ejecutar `node ikanager/examples/private-consult.mjs` desde la raíz con Node 24. Las continuaciones de ensayo permiten comparar la salida y la recepción sin cambiar el diario inicial.
