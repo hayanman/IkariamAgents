@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.5 · Reservar y conciliar** · [Guía](docs/reservar-y-conciliar.md) · [Servicio](src/plan-store.mjs) · [Ejemplo](examples/plan-demo.mjs) · [Pruebas](tests/plan.test.mjs)
+
+¿Cuándo se puede volver a usar la carga o el barco? Ejecutar `node ikanager/examples/plan-demo.mjs` desde la raíz con Node 24 para comparar 13 casos. Las reservas, los avisos manuales y las pruebas de salida y recepción quedan en versiones independientes de un mismo plan ficticio.
+
 **H4.4 · Registrar lecturas y comparar envíos** · [Guía](docs/registro-y-cobertura.md) · [Servicio](src/supply-service.mjs) · [Ejemplo](examples/supply-demo.mjs) · [Pruebas](tests/supply.test.mjs)
 
 ¿Hasta cuándo tiene vino B y qué ocurre si la salida se retrasa tres horas? Ejecutar `node ikanager/examples/supply-demo.mjs` desde la raíz con Node 24. El ejemplo distingue las ocho horas desde ahora de las ocho horas desde la llegada y avisa cuando hay que renovar una lectura. Las cantidades quedan sin reservar.
