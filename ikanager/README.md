@@ -1,5 +1,9 @@
 # Ikanager · Modelo de datos del imperio
 
+**H4.6 · Recuperación y coste de consulta** · [Guía](docs/recuperacion-y-coste.md) · [Control de escritura](src/closure-gate.mjs) · [Mediciones](src/closure-bench.mjs) · [Pruebas](tests/closure.test.mjs)
+
+¿Puede cerrarse una sesión con un viaje incierto y volver a abrirla sin perder los compromisos? Ejecutar `node --test ikanager/tests/closure.test.mjs` desde la raíz con Node 24 para ensayar la pausa, la copia de lectura y la reanudación verificada.
+
 **H4.5 · Reservar y conciliar** · [Guía](docs/reservar-y-conciliar.md) · [Servicio](src/plan-store.mjs) · [Ejemplo](examples/plan-demo.mjs) · [Pruebas](tests/plan.test.mjs)
 
 ¿Cuándo se puede volver a usar la carga o el barco? Ejecutar `node ikanager/examples/plan-demo.mjs` desde la raíz con Node 24 para comparar 13 casos. Las reservas, los avisos manuales y las pruebas de salida y recepción quedan en versiones independientes de un mismo plan ficticio.
